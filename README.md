@@ -22,9 +22,22 @@ prehliadač ──► Next.js (Vercel) ──► Frappe API (server skripty) ─
   reláciu (`sid`) a uloží ju do bezpečného cookie (`httpOnly`). Prehliadač Frappe priamo nevolá.
 - **Prístup:** len používateľ s rolou **Prehľad klientov** (alebo System Manager).
   Overuje to Frappe pri každom načítaní.
-- **Údaje:** dva server skripty vo Frappe (priečinok `frappe/`):
-  - `prehlad_klienti` – zoznam klientov so súhrnom a posledná aktivita,
-  - `prehlad_klient?klient=<ID>` – všetko o jednom klientovi.
+- **Údaje:** tri server skripty vo Frappe (priečinok `frappe/`):
+  - `prehlad_klienti` – zoznam klientov so súhrnom, posledné hovory a e-maily,
+  - `prehlad_klient?klient=<ID>` – všetko o jednom klientovi,
+  - `prehlad_zoznam?typ=hovory|emaily|ulohy` – hovory, e-maily alebo úlohy naprieč klientmi.
+
+## Stránky
+
+| Menu | Čo ukazuje |
+| --- | --- |
+| Prehľad | čísla za 30 dní, posledné hovory a e-maily, nové úlohy v Trelle |
+| Klienti | tabuľka klientov s počtami a posledným kontaktom → detail klienta |
+| Hovory | všetky hovory s témou zo zhrnutia → stránka hovoru so zhrnutím a úlohami |
+| E-maily | všetky e-maily od klientov → stránka e-mailu s úlohami |
+| Úlohy | úlohy z Trella s riešiteľom, termínom, zdrojom a odkazom na kartu |
+
+Detail klienta má záložky Všetko / Hovory / E-maily / Úlohy v Trelle a vpravo poradcov.
 
 ## Spustenie u seba
 
@@ -40,6 +53,7 @@ npm run dev
 2. Server Script typu **API**:
    - „Prehľad klientov – zoznam“, API Method `prehlad_klienti`, kód `frappe/prehlad_klienti.py`
    - „Prehľad klientov – detail“, API Method `prehlad_klient`, kód `frappe/prehlad_klient.py`
+   - „Prehľad klientov – zoznamy“, API Method `prehlad_zoznam`, kód `frappe/prehlad_zoznam.py`
 3. Rola **Prehľad klientov** (bez prístupu do desku) a používateľ s touto rolou.
 4. Aby sa úlohy z Trella ukázali pri správnom hovore či maili, server skript
    „Os klienta – zápis z n8n“ ich prepojí so zdrojom (`in_reply_to`).

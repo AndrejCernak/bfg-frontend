@@ -1,132 +1,138 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Dlazdica, farbaIkony } from "@/components/dlazdica";
-import { IkonaEmail, IkonaNastenka, IkonaOdkaz, IkonaSpravy, IkonaTelefon, IkonaUloha, ikonaPodlaTypu } from "@/components/ikony";
-import { ZoznamKlientov } from "@/components/zoznam-klientov";
-import { datumDlho, teraz } from "@/lib/datum";
+import { IkonaOdkaz, IkonaVpravo } from "@/components/ikony";
+import { Cisla, Hlavicka, Nacitavanie, Prazdne, Sekcia, Typ, tlacidlo, zoznam } from "@/components/ui";
+import { dnesnyDatum } from "@/lib/datum";
 import { nacitajPrehlad } from "@/lib/klient";
+import { nacitajUlohy } from "@/lib/zoznamy";
 
-export default function Uvod() {
+export const metadata: Metadata = { title: "Prehľad" };
+
+export default function PrehladStranka() {
   return (
-    <Suspense fallback={<Nacitavam />}>
-      <UvodObsah />
+    <Suspense fallback={<Nacitavanie cisla riadky={8} />}>
+      <Obsah />
     </Suspense>
   );
 }
 
-function pozdrav(hodina: number) {
-  if (hodina < 10) return "Dobré ráno";
-  if (hodina >= 18) return "Dobrý večer";
-  return "Dobrý deň";
-}
-
-async function UvodObsah() {
-  const p = await nacitajPrehlad();
-  const dnes = teraz();
-  const nastenka = process.env.TRELLO_NASTENKA_URL;
-  const datum = datumDlho(dnes.toISOString().slice(0, 19).replace("T", " "));
+async function Obsah() {
+  const [p, ulohy] = await Promise.all([nacitajPrehlad(), nacitajUlohy()]);
+  const s = p.suhrn;
+  const trello = process.env.TRELLO_NASTENKA_URL;
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-lg text-tlmena first-letter:uppercase">{datum}</p>
-          <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight sm:text-[2.6rem]">
-            {pozdrav(dnes.getUTCHours())}
-          </h1>
-        </div>
-        {nastenka && (
-          <a
-            href={nastenka}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="plynulo inline-flex items-center gap-2 rounded-xl border border-linka-silna bg-karta px-4 py-3 font-medium hover:bg-papier"
-          >
-            <IkonaNastenka width={20} height={20} className="text-uloha" />
-            Nástenka úloh v Trelle
-            <IkonaOdkaz width={16} height={16} className="text-tlmena" />
-          </a>
-        )}
-      </div>
+      <Hlavicka
+        nadpis="Prehľad"
+        popis={dnesnyDatum()}
+        akcie={
+          trello && (
+            <a href={trello} target="_blank" rel="noreferrer" className={tlacidlo}>
+              Nástenka úloh v Trelle
+              <IkonaOdkaz width={16} height={16} className="text-slaba" />
+            </a>
+          )
+        }
+      />
 
-      <section aria-labelledby="suhrn-nadpis" className="mt-8">
-        <h2 id="suhrn-nadpis" className="text-lg font-medium text-tlmena">
-          Za posledných 30 dní
-        </h2>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <Dlazdica
-            ikona={IkonaTelefon}
-            farba="hovor"
-            hodnota={p.suhrn.hovory}
-            popis="Hovorov s klientmi"
-            doplnok={p.suhrn.hovory ? `spolu ${p.suhrn.casNaHovoroch}` : undefined}
-          />
-          <Dlazdica ikona={IkonaEmail} farba="email" hodnota={p.suhrn.emaily} popis="E-mailov od klientov" />
-          <Dlazdica ikona={IkonaUloha} farba="uloha" hodnota={p.suhrn.ulohy} popis="Úloh v Trelle" doplnok="z hovorov a e-mailov" />
-          <Dlazdica ikona={IkonaSpravy} farba="spravy" hodnota={p.suhrn.spravy} popis="Správ v chate" />
-        </div>
-      </section>
+      <p className="mb-2 text-sm text-slaba">Posledných 30 dní</p>
+      <Cisla
+        polozky={[
+          { nazov: "Hovory s klientmi", hodnota: s.hovory, pozn: `${s.casNaHovoroch} spolu`, href: "/hovory" },
+          { nazov: "E-maily od klientov", hodnota: s.emaily, href: "/emaily" },
+          { nazov: "Úlohy v Trelle", hodnota: s.ulohy, href: "/ulohy" },
+          { nazov: "Správy v chate", hodnota: s.spravy },
+        ]}
+      />
 
-      <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
-        <ZoznamKlientov klienti={p.klienti} />
-
-        <aside aria-labelledby="aktivita-nadpis">
-          <h2 id="aktivita-nadpis" className="font-serif text-2xl font-semibold">
-            Posledná aktivita
-          </h2>
+      <div className="mt-12 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <Sekcia nadpis="Posledné hovory a e-maily">
           {p.posledne.length === 0 ? (
-            <p className="mt-5 text-tlmena">Zatiaľ žiadna komunikácia.</p>
+            <Prazdne>Zatiaľ žiadna komunikácia.</Prazdne>
           ) : (
-            <ol className="mt-5 overflow-hidden rounded-2xl border border-linka bg-karta">
+            <ul className={zoznam.obal}>
               {p.posledne.map((a, i) => {
-                const Ikona = ikonaPodlaTypu[a.typ as keyof typeof ikonaPodlaTypu] ?? IkonaUloha;
+                const obsah = (
+                  <>
+                    <span className="hidden text-[0.94rem] leading-snug tabular-nums xl:block">
+                      {a.den}
+                      <span className="block text-slaba">{a.cas}</span>
+                    </span>
+                    <span className="block min-w-0">
+                      <span className={`block ${a.bezTemy ? "text-tlmena" : "font-medium"}`}>{a.nazov}</span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-tlmena">
+                        <Typ typ={a.typ} />
+                        <span>· {a.klient}</span>
+                        <span className="xl:hidden">
+                          · {a.den} {a.cas}
+                        </span>
+                        {a.pozn && <span className="xl:hidden">· {a.pozn}</span>}
+                      </span>
+                    </span>
+                    <span className="hidden text-right text-[0.94rem] tabular-nums xl:block">{a.pozn}</span>
+                    <span className="hidden xl:block">
+                      {a.externy ? (
+                        <IkonaOdkaz width={15} height={15} className="text-slaba" />
+                      ) : (
+                        <IkonaVpravo width={16} height={16} className="text-slaba" />
+                      )}
+                    </span>
+                  </>
+                );
+                const trieda = `${zoznam.riadok} xl:grid-cols-[5.5rem_minmax(0,1fr)_auto_1rem]`;
                 return (
-                  <li key={i} className="border-b border-linka last:border-b-0">
-                    <Link
-                      href={`/klient/${encodeURIComponent(a.klientId)}`}
-                      className="plynulo flex gap-3.5 px-4 py-3.5 hover:bg-papier"
-                    >
-                      <span
-                        className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg ${farbaIkony(
-                          (a.typ in ikonaPodlaTypu ? a.typ : "uloha") as "hovor" | "email" | "uloha" | "spravy",
-                        )}`}
-                      >
-                        <Ikona width={18} height={18} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-semibold">{a.klient}</span>
-                        <span className="line-clamp-2 block text-[0.95rem] leading-snug">{a.text}</span>
-                        <span className="block text-sm text-tlmena">{a.kedy}</span>
-                      </span>
-                    </Link>
+                  <li key={i}>
+                    {a.externy ? (
+                      <a href={a.href} target="_blank" rel="noreferrer" className={trieda}>
+                        {obsah}
+                      </a>
+                    ) : (
+                      <Link href={a.href} className={trieda}>
+                        {obsah}
+                      </Link>
+                    )}
                   </li>
                 );
               })}
-            </ol>
+            </ul>
           )}
-        </aside>
+        </Sekcia>
+
+        <Sekcia nadpis="Nové úlohy v Trelle" akcia={{ nazov: "Všetky úlohy", href: "/ulohy" }}>
+          {ulohy.length === 0 ? (
+            <Prazdne>Zatiaľ žiadne úlohy.</Prazdne>
+          ) : (
+            <ul className="border-t border-linka">
+              {ulohy.slice(0, 6).map((u) => (
+                <li key={u.id} className="border-b border-linka py-3">
+                  <p className="leading-snug font-medium">{u.nazov}</p>
+                  <p className="mt-1 text-sm text-tlmena">
+                    <Link href={u.klientHref} className="hover:underline hover:underline-offset-4">
+                      {u.klient}
+                    </Link>
+                    {" · "}
+                    {u.riesitel ? `rieši ${u.riesitel}` : <span className="text-slaba">nepridelená</span>}
+                  </p>
+                  {u.trello && (
+                    <a
+                      href={u.trello}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 inline-flex items-center gap-1 text-sm text-znacka hover:underline hover:underline-offset-4"
+                    >
+                      Otvoriť v Trelle
+                      <IkonaOdkaz width={13} height={13} />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Sekcia>
       </div>
     </>
-  );
-}
-
-function Nacitavam() {
-  return (
-    <div aria-busy="true" aria-live="polite">
-      <p className="sr-only">Načítavam prehľad klientov…</p>
-      <div className="h-6 w-56 animate-pulse rounded-lg bg-linka" />
-      <div className="mt-3 h-11 w-72 animate-pulse rounded-lg bg-linka" />
-      <div className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-44 animate-pulse rounded-2xl bg-linka/60" />
-        ))}
-      </div>
-      <div className="mt-12 space-y-3">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-2xl bg-linka/60" />
-        ))}
-      </div>
-    </div>
   );
 }

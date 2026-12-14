@@ -1,68 +1,51 @@
 @import "tailwindcss";
 
-/* Pokojné, čitateľné farby: teplý papierový podklad, tmavomodrý text,
-   každý druh komunikácie má vlastnú farbu (hovor, e-mail, úloha, správy). */
+/* Striedme: biela plocha, jemne sivé menu, tmavomodrá ako jediná výrazná farba.
+   Druhy komunikácie rozlišuje len malá farebná bodka pri názve. */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-serif-head), ui-serif, Georgia, serif;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
 
-  --color-papier: #f6f3ee;
+  --color-papier: #f6f6f4;
   --color-karta: #ffffff;
-  --color-atrament: #1b2430;
-  --color-tlmena: #545e6c;
-  --color-linka: #e3ddd2;
-  --color-linka-silna: #cfc7b8;
+  --color-atrament: #1b1b19;
+  --color-tlmena: #5f5e58;
+  --color-slaba: #8c8a83;
+  --color-linka: #e8e7e3;
+  --color-linka-silna: #d5d3cc;
 
   --color-znacka: #1f3a5f;
-  --color-znacka-jemna: #e8eef6;
-  --color-zlata: #9a7b4f;
+  --color-znacka-tmava: #162b47;
+  --color-znacka-jemna: #edf1f6;
 
-  --color-hovor: #1d5fa8;
-  --color-hovor-jemna: #e7f0fa;
-  --color-email: #9a5b0b;
-  --color-email-jemna: #fbf1e2;
-  --color-uloha: #23704a;
-  --color-uloha-jemna: #e6f3ec;
-  --color-spravy: #6a45b0;
-  --color-spravy-jemna: #f0ebfa;
+  --color-hovor: #2e6bb0;
+  --color-email: #b0690f;
+  --color-uloha: #2b7a52;
+  --color-spravy: #7656a8;
   --color-varovanie: #b42318;
 }
 
 html {
-  font-size: 112.5%; /* 18 px základ, väčšie písmo pre pohodlné čítanie */
+  font-size: 106.25%; /* 17 px základ: pohodlné čítanie, ale stále prehľadné */
   -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--color-papier);
+  background: var(--color-karta);
   color: var(--color-atrament);
   font-family: var(--font-sans);
-  line-height: 1.6;
-  font-feature-settings: "cv11", "ss01";
+  line-height: 1.55;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-hovor);
-  outline-offset: 3px;
-  border-radius: 6px;
+  outline: 2px solid var(--color-znacka);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 ::selection {
   background: var(--color-znacka-jemna);
 }
 
-details > summary {
-  list-style: none;
-}
-details > summary::-webkit-details-marker {
-  display: none;
-}
-details[open] .sipka-details {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .plynulo {
-    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
-  }
+input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
 }

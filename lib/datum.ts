@@ -97,3 +97,38 @@ export function sklon(n: number, jeden: string, dvaAzStyri: string, viac: string
   if (n >= 2 && n <= 4) return dvaAzStyri;
   return viac;
 }
+
+const fDenMesiac = f({ day: "numeric", month: "numeric" });
+const fMesiac = f({ month: "long", year: "numeric" });
+
+/** Krátky dátum do stĺpca zoznamu: „Dnes“, „Včera“, „10. 12.“, „10. 12. 2025“. */
+export function denStlpec(s: string | null | undefined, voci: Date = teraz()): string {
+  const d = naDate(s);
+  if (!d) return "";
+  const r = rozdielDni(d, voci);
+  if (r === 0) return "Dnes";
+  if (r === 1) return "Včera";
+  return d.getUTCFullYear() === voci.getUTCFullYear() ? fDenMesiac.format(d) : fKratko.format(d);
+}
+
+/** „December 2026“ */
+export function mesiac(s: string | null | undefined): string {
+  const d = naDate(s);
+  if (!d) return "";
+  const t = fMesiac.format(d);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** „Štvrtok 10. decembra 2026 o 14:20“ */
+export function datumACas(s: string | null | undefined): string {
+  const d = naDate(s);
+  if (!d) return "";
+  const t = `${fDenRok.format(d)} o ${fCas.format(d)}`;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Dnešný dátum: „Pondelok 14. decembra 2026“ */
+export function dnesnyDatum(): string {
+  const t = fDenRok.format(teraz());
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}

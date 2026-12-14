@@ -7,20 +7,23 @@ import { prihlasit, type StavPrihlasenia } from "@/app/actions";
 
 const zaciatok: StavPrihlasenia = { chyba: null, email: "" };
 
+const pole =
+  "block w-full rounded-md border border-linka-silna bg-white px-3.5 py-2.5 outline-none focus:border-znacka focus:ring-3 focus:ring-znacka/10";
+
 export function Formular() {
   const [stav, akcia, caka] = useActionState(prihlasit, zaciatok);
   const vyprsalo = useSearchParams().get("vyprsalo") === "1";
 
   return (
-    <form action={akcia} className="space-y-6" noValidate>
+    <form action={akcia} className="space-y-5" noValidate>
       {vyprsalo && !stav.chyba && (
-        <p className="rounded-xl border border-linka bg-znacka-jemna px-5 py-4 text-atrament">
+        <p className="rounded-md border border-linka bg-white px-4 py-3 text-[0.94rem]">
           Vaše prihlásenie vypršalo. Prihláste sa, prosím, znova.
         </p>
       )}
 
-      <div className="space-y-2">
-        <label htmlFor="email" className="block text-lg font-medium">
+      <div className="space-y-1.5">
+        <label htmlFor="email" className="block font-medium">
           E-mail
         </label>
         <input
@@ -31,32 +34,27 @@ export function Formular() {
           inputMode="email"
           defaultValue={stav.email}
           required
-          className="plynulo block w-full rounded-xl border-2 border-linka-silna bg-white px-4 py-3.5 text-lg outline-none focus:border-znacka"
+          className={pole}
         />
       </div>
 
-      <div className="space-y-2">
-        <label htmlFor="heslo" className="block text-lg font-medium">
+      <div className="space-y-1.5">
+        <label htmlFor="heslo" className="block font-medium">
           Heslo
         </label>
-        <input
-          id="heslo"
-          name="heslo"
-          type="password"
-          autoComplete="current-password"
-          required
-          className="plynulo block w-full rounded-xl border-2 border-linka-silna bg-white px-4 py-3.5 text-lg outline-none focus:border-znacka"
-        />
+        <input id="heslo" name="heslo" type="password" autoComplete="current-password" required className={pole} />
       </div>
 
-      <p aria-live="polite" className="min-h-7 font-medium text-varovanie">
-        {stav.chyba}
-      </p>
+      {stav.chyba && (
+        <p role="alert" className="text-[0.94rem] font-medium text-varovanie">
+          {stav.chyba}
+        </p>
+      )}
 
       <button
         type="submit"
         disabled={caka}
-        className="plynulo w-full rounded-xl bg-znacka px-6 py-4 text-lg font-semibold text-white hover:bg-[#16304f] disabled:opacity-70"
+        className="w-full rounded-md bg-znacka px-4 py-2.5 font-medium text-white transition-colors hover:bg-znacka-tmava disabled:opacity-70"
       >
         {caka ? "Prihlasujem…" : "Prihlásiť sa"}
       </button>

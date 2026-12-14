@@ -3,28 +3,35 @@ import type { SVGProps } from "react";
 type P = SVGProps<SVGSVGElement>;
 
 const zaklad = (p: P) => ({
-  width: 24,
-  height: 24,
+  width: 20,
+  height: 20,
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.8,
+  strokeWidth: 1.7,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   "aria-hidden": true,
   ...p,
 });
 
-export const IkonaTelefon = (p: P) => (
+export const IkonaPrehlad = (p: P) => (
   <svg {...zaklad(p)}>
-    <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
   </svg>
 );
 
-export const IkonaZmeskany = (p: P) => (
+export const IkonaKlienti = (p: P) => (
+  <svg {...zaklad(p)}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+    <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
+  </svg>
+);
+
+export const IkonaTelefon = (p: P) => (
   <svg {...zaklad(p)}>
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
-    <path d="M16 3l5 5M21 3l-5 5" />
   </svg>
 );
 
@@ -37,21 +44,8 @@ export const IkonaEmail = (p: P) => (
 
 export const IkonaUloha = (p: P) => (
   <svg {...zaklad(p)}>
-    <rect x="3" y="3" width="18" height="18" rx="3" />
+    <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
     <path d="m8 12 3 3 5-6" />
-  </svg>
-);
-
-export const IkonaSpravy = (p: P) => (
-  <svg {...zaklad(p)}>
-    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
-  </svg>
-);
-
-export const IkonaHodiny = (p: P) => (
-  <svg {...zaklad(p)}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
   </svg>
 );
 
@@ -59,12 +53,6 @@ export const IkonaHladat = (p: P) => (
   <svg {...zaklad(p)}>
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" />
-  </svg>
-);
-
-export const IkonaSpat = (p: P) => (
-  <svg {...zaklad(p)}>
-    <path d="M15 18l-6-6 6-6" />
   </svg>
 );
 
@@ -93,31 +81,3 @@ export const IkonaOdkaz = (p: P) => (
     <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
   </svg>
 );
-
-export const IkonaSubor = (p: P) => (
-  <svg {...zaklad(p)}>
-    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-    <path d="M14 3v5h5" />
-  </svg>
-);
-
-export const IkonaAI = (p: P) => (
-  <svg {...zaklad(p)}>
-    <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
-    <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
-  </svg>
-);
-
-export const IkonaZamok = (p: P) => (
-  <svg {...zaklad(p)}>
-    <rect x="4" y="10" width="16" height="11" rx="2" />
-    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-  </svg>
-);
-
-export const ikonaPodlaTypu = {
-  hovor: IkonaTelefon,
-  email: IkonaEmail,
-  uloha: IkonaUloha,
-  spravy: IkonaSpravy,
-} as const;

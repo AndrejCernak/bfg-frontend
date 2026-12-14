@@ -14,6 +14,24 @@ def cas(x):
     return str(x)[:19] if x else None
 
 
+def tema_zo_zhrnutia(text):
+    for riadok in str(text or "").split("\n"):
+        r = riadok.strip()
+        if r.lower().startswith("téma:") or r.lower().startswith("tema:"):
+            return r.split(":", 1)[1].strip().rstrip(".")
+    return ""
+
+
+def trello_odkaz(obsah):
+    o = str(obsah or "")
+    i = o.find('href="https://trello.com/')
+    if i < 0:
+        return ""
+    zaciatok = i + 6
+    koniec = o.find('"', zaciatok)
+    return o[zaciatok:koniec] if koniec > zaciatok else ""
+
+
 od30 = str(frappe.utils.add_days(frappe.utils.nowdate(), -30))
 
 klienti = {}
@@ -95,7 +113,7 @@ for p in pary:
     if datum and datum >= od30:
         suhrn["hovory"] = suhrn["hovory"] + 1
         suhrn["cas_s"] = suhrn["cas_s"] + int(p[2] or 0)
-    posledne_hovory.append({"typ": "hovor", "klient": p[1], "datum": datum, "text": "", "trvanie_s": int(p[2] or 0)})
+    posledne_hovory.append({"typ": "hovor", "id": p[0], "klient": p[1], "datum": datum, "text": "", "trvanie_s": int(p[2] or 0)})
 
 # E-maily a úlohy na časovej osi (Communication prepojené na Klienta).
 for r in frappe.db.sql(
@@ -119,20 +137,22 @@ for r in frappe.db.sql(
 
 posledne_komunikacie = []
 for r in frappe.db.sql(
-    """select l.link_name as klient, c.communication_medium as medium, c.subject, c.communication_date as datum
+    """select l.link_name as klient, c.name, c.communication_medium as medium, c.subject, c.communication_date as datum,
+              case when c.communication_medium = 'Other' then c.content else '' end as obsah
        from `tabCommunication Link` l join `tabCommunication` c on c.name = l.parent
        where l.parenttype = 'Communication' and l.link_doctype = 'Klient'
-         and (c.communication_medium = 'Email' or (c.communication_medium = 'Other' and c.subject like %(uloha)s))
+         and c.communication_medium = 'Email'
        order by c.communication_date desc limit 12""",
-    {"uloha": "Úloha:%"},
     as_dict=True,
 ):
     if r.klient in klienti:
         posledne_komunikacie.append({
             "typ": "email" if r.medium == "Email" else "uloha",
+            "id": r.name,
             "klient": r.klient,
             "datum": cas(r.datum),
             "text": r.subject or "",
+            "trello": trello_odkaz(r.obsah),
         })
 
 # Správy v chate (Aktivita sprav: len počty, obsah sa na serveri neukladá).
@@ -150,20 +170,25 @@ for r in frappe.db.sql(
     suhrn["spravy"] = suhrn["spravy"] + int(r.za30 or 0)
     kontakt(r.klient, cas(r.posledny), "spravy")
 
-posledne_spravy = []
-for r in frappe.db.sql(
-    """select klient, date(datum_cas) as den, count(*) as pocet, max(datum_cas) as posledny
-       from `tabAktivita sprav` where ifnull(klient, '') != ''
-       group by klient, date(datum_cas) order by posledny desc limit 12""",
-    as_dict=True,
-):
-    if r.klient in klienti:
-        posledne_spravy.append({"typ": "spravy", "klient": r.klient, "datum": cas(r.posledny), "text": "", "pocet": int(r.pocet or 0)})
-
 posledne_hovory = sorted(posledne_hovory, key=lambda x: x["datum"] or "", reverse=True)[:12]
-posledne = sorted(posledne_hovory + posledne_komunikacie + posledne_spravy, key=lambda x: x["datum"] or "", reverse=True)[:10]
+# Posledné hovory a e-maily (úlohy a chat má web zvlášť).
+posledne = sorted(posledne_hovory + posledne_komunikacie, key=lambda x: x["datum"] or "", reverse=True)[:10]
 for p in posledne:
     p["klient_meno"] = klienti[p["klient"]]["meno"]
+
+# Téma hovoru zo zhrnutia od AI, aby bolo v prehľade vidno, o čom sa hovorilo.
+ids_hovorov = [p["id"] for p in posledne if p["typ"] == "hovor"]
+if ids_hovorov:
+    temy = {}
+    for r in frappe.db.sql(
+        """select name, ai_stav, ai_zhrnutie from `tabDennik hovorov` where name in %(h)s""",
+        {"h": tuple(ids_hovorov)},
+        as_dict=True,
+    ):
+        temy[r.name] = tema_zo_zhrnutia(r.ai_zhrnutie) if r.ai_stav == "Hotové" else ""
+    for p in posledne:
+        if p["typ"] == "hovor":
+            p["tema"] = temy.get(p["id"], "")
 
 frappe.response["message"] = {
     "pouzivatel": {
