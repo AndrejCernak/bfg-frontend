@@ -7,6 +7,7 @@ import { cas, datumKratko, denStlpec, dlzka, teraz } from "./datum";
 import { frappeGet } from "./frappe";
 import { castiUlohy, htmlNaText, nazovHovoru } from "./klient";
 import { prvaVeta } from "./text";
+import { trvanie } from "./trvanie";
 
 // Zoznamy naprieč všetkými klientmi (server skript prehlad_zoznam).
 
@@ -43,6 +44,7 @@ type RawUloha = {
   obsah: string;
   trello: string;
   zdroj: { typ: "hovor" | "email"; id: string; predmet: string; datum: string | null } | null;
+  cas_min?: number;
 };
 
 export type HovorRiadok = {
@@ -75,6 +77,8 @@ export type EmailRiadok = {
 export type UlohaRiadok = {
   id: string;
   klient: string;
+  klientId: string;
+  zapisane: string | null;
   klientHref: string;
   datum: string;
   den: string;
@@ -137,6 +141,8 @@ export async function nacitajUlohy(): Promise<UlohaRiadok[]> {
       return {
         id: u.id,
         klient: u.klient,
+        klientId: u.klient,
+        zapisane: u.cas_min ? trvanie(u.cas_min) : null,
         klientHref: `/klient/${encodeURIComponent(u.klient)}`,
         datum: u.datum!,
         den: denStlpec(u.datum, dnes),

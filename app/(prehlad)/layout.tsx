@@ -5,6 +5,18 @@ import { odhlasit } from "@/app/actions";
 import { IkonaNastenka, IkonaOdkaz, IkonaVon } from "@/components/ikony";
 import { Logo } from "@/components/logo";
 import { MenuBocne, MenuBocneObsah, MenuHorne, MenuHorneObsah } from "@/components/navigacia";
+import { nacitajJa } from "@/lib/vykazy";
+
+/** Kto je prihlásený (vedenie vidí všetkých, poradca svoj čas). */
+async function Prihlaseny() {
+  const ja = await nacitajJa();
+  return (
+    <p className="px-3 pb-3 text-sm leading-snug">
+      <span className="block font-medium text-atrament">{ja.meno}</span>
+      <span className="text-slaba">{ja.vedenie ? "Vedenie firmy" : "Poradca"}</span>
+    </p>
+  );
+}
 
 export default function PrehladLayout({ children }: { children: React.ReactNode }) {
   const trello = process.env.TRELLO_NASTENKA_URL;
@@ -19,6 +31,9 @@ export default function PrehladLayout({ children }: { children: React.ReactNode 
           <MenuBocne />
         </Suspense>
         <div className="mt-auto space-y-0.5 border-t border-linka pt-4">
+          <Suspense fallback={null}>
+            <Prihlaseny />
+          </Suspense>
           {trello && (
             <a
               href={trello}

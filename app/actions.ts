@@ -1,9 +1,11 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { SESSION_COOKIE, frappeLogin, frappeLogout } from "@/lib/frappe";
+import { SESSION_COOKIE, frappeLogin, frappeLogout, frappePost } from "@/lib/frappe";
+import { naMinuty } from "@/lib/trvanie";
 
 export type StavPrihlasenia = { chyba: string | null; email: string };
 
@@ -31,4 +33,42 @@ export async function odhlasit(): Promise<void> {
   if (sid) await frappeLogout(sid);
   store.delete(SESSION_COOKIE);
   redirect("/prihlasenie");
+}
+
+// ---------- Výkazy času ----------
+
+export type StavZapisu = { ok: boolean; chyba: string | null; pocet: number };
+
+/** Zapíše poradcovi čas na klienta (a voliteľne na úlohu, e-mail alebo hovor). */
+export async function zapisatCas(stav: StavZapisu, formData: FormData): Promise<StavZapisu> {
+  const chyba = (text: string): StavZapisu => ({ ok: false, chyba: text, pocet: stav.pocet });
+  const klient = String(formData.get("klient") ?? "").trim();
+  if (!klient) return chyba("Vyberte klienta.");
+  const minuty = naMinuty(String(formData.get("trvanie") ?? ""));
+  if (!minuty || minuty < 1) return chyba("Zadajte čas, napríklad 0:30, 45 min alebo 1,5 h.");
+  if (minuty > 720) return chyba("Naraz sa dá zapísať najviac 12 hodín.");
+
+  const data: Record<string, unknown> = {
+    akcia: "zapis",
+    klient,
+    minuty,
+    datum: String(formData.get("datum") ?? ""),
+    popis: String(formData.get("popis") ?? "").trim(),
+  };
+  const ciel = String(formData.get("ciel") ?? "");
+  const i = ciel.indexOf(":");
+  const typ = i > 0 ? ciel.slice(0, i) : "";
+  if (["uloha", "email", "hovor"].includes(typ) && ciel.slice(i + 1)) data[typ] = ciel.slice(i + 1);
+
+  const vysledok = await frappePost<{ id: string }>("prehlad_vykazy", data);
+  if (!vysledok.ok) return chyba(vysledok.chyba);
+  refresh();
+  return { ok: true, chyba: null, pocet: stav.pocet + 1 };
+}
+
+export async function zmazatCas(id: string): Promise<{ chyba: string | null }> {
+  const vysledok = await frappePost<{ zmazane: string }>("prehlad_vykazy", { akcia: "zmaz", id });
+  if (!vysledok.ok) return { chyba: vysledok.chyba };
+  refresh();
+  return { chyba: null };
 }

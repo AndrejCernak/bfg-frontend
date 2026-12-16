@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { IkonaEmail, IkonaKlienti, IkonaPrehlad, IkonaTelefon, IkonaUloha } from "./ikony";
+import { IkonaEmail, IkonaHodiny, IkonaKlienti, IkonaPrehlad, IkonaTelefon, IkonaUloha } from "./ikony";
 
 export const SEKCIE = [
   { href: "/", nazov: "Prehľad", Ikona: IkonaPrehlad },
@@ -11,6 +11,7 @@ export const SEKCIE = [
   { href: "/hovory", nazov: "Hovory", Ikona: IkonaTelefon },
   { href: "/emaily", nazov: "E-maily", Ikona: IkonaEmail },
   { href: "/ulohy", nazov: "Úlohy", Ikona: IkonaUloha },
+  { href: "/vykazy", nazov: "Výkazy", Ikona: IkonaHodiny },
 ] as const;
 
 function jeAktivna(href: string, cesta: string) {

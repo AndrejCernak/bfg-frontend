@@ -6,10 +6,14 @@ import { useMemo, useState } from "react";
 import { sklon } from "@/lib/datum";
 import { normalizuj } from "@/lib/text";
 import { Hladanie, Panel, Pocet } from "./hladanie";
+import { ZapisCasu } from "./zapis-casu";
 import { Prazdne, TrelloTlacidlo, zoznam } from "./ui";
 
 export type UlohaZobrazenie = {
   id: string;
+  klientId: string;
+  /** Zapísaný čas na úlohe, napr. „1 h 15 min“. */
+  zapisane: string | null;
   nazov: string;
   den: string;
   riesitel: string | null;
@@ -28,7 +32,16 @@ function Riesitel({ meno }: { meno: string | null }) {
 }
 
 /** Úlohy z Trella. S vyhľadávaním na stránke Úlohy, bez neho pri klientovi. */
-export function ZoznamUloh({ ulohy, sHladanim = true }: { ulohy: UlohaZobrazenie[]; sHladanim?: boolean }) {
+export function ZoznamUloh({
+  ulohy,
+  sHladanim = true,
+  zapis = null,
+}: {
+  ulohy: UlohaZobrazenie[];
+  sHladanim?: boolean;
+  /** Prihlásený poradca si môže pri úlohe zapísať čas. */
+  zapis?: { dnes: string } | null;
+}) {
   const [hladat, setHladat] = useState("");
   const sKlientom = ulohy.some((u) => u.klient);
   const stlpce = sKlientom ? SKLIENTOM : BEZKLIENTA;
@@ -75,6 +88,7 @@ export function ZoznamUloh({ ulohy, sHladanim = true }: { ulohy: UlohaZobrazenie
                   ) : (
                     <>Vytvorená {u.den}</>
                   )}
+                  {u.zapisane && !zapis && <> · zapísané {u.zapisane}</>}
                 </p>
                 {/* mobil: ostatné údaje pod názvom */}
                 <p className="mt-0.5 text-sm text-tlmena xl:hidden">
@@ -82,6 +96,11 @@ export function ZoznamUloh({ ulohy, sHladanim = true }: { ulohy: UlohaZobrazenie
                   Rieši: <Riesitel meno={u.riesitel} />
                   {u.termin && <> · do {u.termin}</>}
                 </p>
+                {zapis && (
+                  <div className="mt-2">
+                    <ZapisCasu klient={u.klientId} ciel={`uloha:${u.id}`} dnes={zapis.dnes} zapisane={u.zapisane ?? undefined} />
+                  </div>
+                )}
               </div>
               {sKlientom && (
                 <div className="hidden truncate xl:block">

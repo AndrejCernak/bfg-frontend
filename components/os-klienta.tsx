@@ -70,7 +70,15 @@ function Riadok({ r }: { r: RiadokOsi }) {
 }
 
 /** Všetka komunikácia s klientom: záložky podľa druhu, zoskupené po mesiacoch. */
-export function OsKlienta({ riadky, ulohy }: { riadky: RiadokOsi[]; ulohy: UlohaZobrazenie[] }) {
+export function OsKlienta({
+  riadky,
+  ulohy,
+  zapis = null,
+}: {
+  riadky: RiadokOsi[];
+  ulohy: UlohaZobrazenie[];
+  zapis?: { dnes: string } | null;
+}) {
   const [zalozka, setZalozka] = useState<Zalozka>("vsetko");
   const pocet = (t: TypKomunikacie) => riadky.filter((r) => r.typ === t).length;
   const zalozky: { id: Zalozka; nazov: string; pocet: number }[] = [
@@ -105,7 +113,7 @@ export function OsKlienta({ riadky, ulohy }: { riadky: RiadokOsi[]; ulohy: Uloha
 
       {zalozka === "uloha" ? (
         <div className="mt-4 [&>div]:border-t-0">
-          <ZoznamUloh ulohy={ulohy} sHladanim={false} />
+          <ZoznamUloh ulohy={ulohy} sHladanim={false} zapis={zapis} />
         </div>
       ) : vybrane.length === 0 ? (
         <Prazdne>Zatiaľ tu nič nie je.</Prazdne>

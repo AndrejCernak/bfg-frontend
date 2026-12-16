@@ -3,9 +3,9 @@
 #
 # Pre webový Prehľad klientov: všetky hovory, e-maily alebo úlohy z Trella
 # naprieč klientmi (najnovšie hore, najviac 500). Len hovory a záznamy, ktoré patria
-# niektorému klientovi. Smie len používateľ s rolou „Prehľad klientov“ (alebo System Manager).
+# niektorému klientovi. Smie rola „Prehľad klientov“ (vedenie), „Poradca – web“ alebo System Manager.
 
-if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ["in", ["Prehľad klientov", "System Manager"]]}):
+if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ["in", ["Prehľad klientov", "System Manager", "Poradca – web"]]}):
     frappe.throw("Na prehľad klientov chýba rola Prehľad klientov.", frappe.PermissionError)
 
 
@@ -130,6 +130,13 @@ elif typ == "emaily":
             break
 
 else:
+    # Zapísaný čas na úlohách (doctype Vykaz casu).
+    cas_uloh = {}
+    for r in frappe.db.sql(
+        """select uloha, sum(minuty) as minuty from `tabVykaz casu` where ifnull(uloha, '') != '' group by uloha""",
+        as_dict=True,
+    ):
+        cas_uloh[r.uloha] = int(r.minuty or 0)
     videne = {}
     for c in frappe.db.sql(
         """select c.name, c.subject, c.content, c.communication_date as datum, l.link_name as klient,
@@ -159,6 +166,7 @@ else:
             "obsah": c.content or "",
             "trello": trello_odkaz(c.content),
             "zdroj": zdroj,
+            "cas_min": cas_uloh.get(c.name, 0),
         })
         if len(polozky) >= 500:
             break

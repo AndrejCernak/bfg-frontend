@@ -85,3 +85,41 @@ export async function frappeLogout(sid: string): Promise<void> {
     cache: "no-store",
   }).catch(() => undefined);
 }
+
+type PostVysledok<T> = { ok: true; data: T } | { ok: false; chyba: string };
+
+/** Chybová hláška z odpovede Frappe (frappe.throw → _server_messages). */
+function chybaZFrappe(json: Record<string, unknown>): string | null {
+  try {
+    const spravy = JSON.parse(String(json._server_messages ?? "[]")) as string[];
+    for (const s of spravy) {
+      const m = (JSON.parse(s) as { message?: string }).message;
+      if (m) return m.replace(/<[^>]+>/g, "").trim();
+    }
+  } catch {
+    // ignorujeme, nižšie je všeobecná hláška
+  }
+  return null;
+}
+
+/** Zapisuje do Frappe (POST) v mene prihláseného používateľa. Chybu vráti ako text pre používateľa. */
+export async function frappePost<T>(method: string, data: Record<string, unknown>): Promise<PostVysledok<T>> {
+  const sid = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!sid) redirect("/prihlasenie");
+
+  let res: Response;
+  try {
+    res = await fetch(`${frappeUrl()}/api/method/${method}`, {
+      method: "POST",
+      headers: { Cookie: `sid=${sid}`, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      cache: "no-store",
+    });
+  } catch {
+    return { ok: false, chyba: "Server sa nepodarilo kontaktovať. Skúste to o chvíľu znova." };
+  }
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.ok) return { ok: true, data: json.message as T };
+  if (res.status === 401) redirect("/prihlasenie?vyprsalo=1");
+  return { ok: false, chyba: chybaZFrappe(json) ?? "Uloženie sa nepodarilo. Skúste to znova." };
+}

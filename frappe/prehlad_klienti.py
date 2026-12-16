@@ -4,9 +4,9 @@
 # Pre webový Prehľad klientov: zoznam klientov so súhrnom komunikácie
 # (hovory, čas na hovoroch, e-maily, úlohy, správy, posledný kontakt),
 # súhrn za posledných 30 dní a posledná aktivita naprieč klientmi.
-# Smie len používateľ s rolou „Prehľad klientov“ (alebo System Manager).
+# Smie používateľ s rolou „Prehľad klientov“ (vedenie), „Poradca – web“ alebo System Manager.
 
-if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ["in", ["Prehľad klientov", "System Manager"]]}):
+if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ["in", ["Prehľad klientov", "System Manager", "Poradca – web"]]}):
     frappe.throw("Na prehľad klientov chýba rola Prehľad klientov.", frappe.PermissionError)
 
 

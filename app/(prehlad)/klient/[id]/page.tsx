@@ -5,7 +5,10 @@ import { type RiadokOsi, OsKlienta } from "@/components/os-klienta";
 import { Cisla, Hlavicka, Nacitavanie, Sekcia, Stitok } from "@/components/ui";
 import { dekoduj, hrefEmail, hrefHovor } from "@/lib/cesty";
 import { sklon } from "@/lib/datum";
+import Link from "next/link";
+
 import { type KlientDetail, type Polozka, nacitajKlienta } from "@/lib/klient";
+import { zapisCasu } from "@/lib/vykazy";
 import { naUlohu } from "@/lib/zobrazenie";
 
 export async function generateMetadata({ params }: PageProps<"/klient/[id]">): Promise<Metadata> {
@@ -106,6 +109,7 @@ function Poradcovia({ k }: { k: KlientDetail }) {
                 {pocet(p.hovory, "hovor", "hovory", "hovorov")}
                 {p.hovory > 0 && ` (${p.casNaHovoroch})`} · {pocet(p.spravy, "správa", "správy", "správ")}
                 {p.emaily > 0 && ` · ${pocet(p.emaily, "e-mail", "e-maily", "e-mailov")}`}
+                {p.zapisane && ` · práca ${p.zapisane}`}
               </p>
               <p className="text-sm text-slaba">{p.posledny ? `Naposledy ${p.posledny}` : "Zatiaľ bez kontaktu"}</p>
             </li>
@@ -118,7 +122,7 @@ function Poradcovia({ k }: { k: KlientDetail }) {
 
 async function Obsah({ params }: { params: PageProps<"/klient/[id]">["params"] }) {
   const { id } = await params;
-  const k = await nacitajKlienta(dekoduj(id));
+  const [k, zapis] = await Promise.all([nacitajKlienta(dekoduj(id)), zapisCasu()]);
   const s = k.suhrn;
 
   return (
@@ -151,14 +155,26 @@ async function Obsah({ params }: { params: PageProps<"/klient/[id]">["params"] }
           { nazov: "Hovory", hodnota: s.hovory, pozn: s.hovory > 0 ? `${s.casNaHovoroch} spolu` : undefined },
           { nazov: "E-maily", hodnota: s.emaily },
           { nazov: "Úlohy v Trelle", hodnota: s.ulohy },
+          {
+            nazov: "Odpracovaný čas",
+            hodnota: s.odpracovane,
+            pozn: s.zapisaneMin > 0 ? `z toho práca ${s.zapisane}` : "zatiaľ len hovory",
+            href: `/vykazy?klient=${encodeURIComponent(k.id)}`,
+          },
           { nazov: "Správy v chate", hodnota: s.spravy, pozn: s.spravy > 0 ? `${s.spravyOdKlienta} od klienta` : undefined },
         ]}
       />
 
       <div className="mt-10 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <OsKlienta riadky={k.polozky.map((p) => naRiadok(p, k.id))} ulohy={k.ulohy.map((u) => naUlohu(u, k.id))} />
-        <aside>
+        <OsKlienta riadky={k.polozky.map((p) => naRiadok(p, k.id))} ulohy={k.ulohy.map((u) => naUlohu(u, k.id))} zapis={zapis} />
+        <aside className="space-y-3">
           <Poradcovia k={k} />
+          <Link
+            href={`/vykazy?klient=${encodeURIComponent(k.id)}`}
+            className="inline-flex items-center gap-1 text-[0.94rem] text-znacka hover:underline hover:underline-offset-4"
+          >
+            {zapis ? "Zapísať čas a výkazy klienta" : "Výkazy času klienta"}
+          </Link>
         </aside>
       </div>
     </>

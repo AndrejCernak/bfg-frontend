@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { IkonaOdkaz } from "@/components/ikony";
 import { Hlavicka, Nacitavanie, tlacidlo } from "@/components/ui";
 import { ZoznamUloh } from "@/components/zoznam-uloh";
+import { zapisCasu } from "@/lib/vykazy";
 import { nacitajUlohy } from "@/lib/zoznamy";
 
 export const metadata: Metadata = { title: "Úlohy" };
@@ -17,7 +18,7 @@ export default function UlohyStranka() {
 }
 
 async function Obsah() {
-  const ulohy = await nacitajUlohy();
+  const [ulohy, zapis] = await Promise.all([nacitajUlohy(), zapisCasu()]);
   const trello = process.env.TRELLO_NASTENKA_URL;
   return (
     <>
@@ -33,7 +34,7 @@ async function Obsah() {
           )
         }
       />
-      <ZoznamUloh ulohy={ulohy} />
+      <ZoznamUloh ulohy={ulohy} zapis={zapis} />
     </>
   );
 }

@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Hlavicka, Nacitavanie } from "@/components/ui";
-import { UlohyZoZdroja } from "@/components/ulohy-zo-zdroja";
+import { CasZaznamu, UlohyZoZdroja } from "@/components/ulohy-zo-zdroja";
 import { dekoduj, hrefKlient } from "@/lib/cesty";
 import { datumKratko } from "@/lib/datum";
 import { nacitajKlienta } from "@/lib/klient";
+import { zapisCasu } from "@/lib/vykazy";
 
 export async function generateMetadata({ params }: PageProps<"/klient/[id]/email/[email]">): Promise<Metadata> {
   const { id } = await params;
@@ -23,7 +24,7 @@ export default function EmailStranka({ params }: PageProps<"/klient/[id]/email/[
 
 async function Obsah({ params }: { params: PageProps<"/klient/[id]/email/[email]">["params"] }) {
   const { id, email } = await params;
-  const k = await nacitajKlienta(dekoduj(id));
+  const [k, zapis] = await Promise.all([nacitajKlienta(dekoduj(id)), zapisCasu()]);
   const e = k.emaily.find((x) => x.id === dekoduj(email));
   if (!e) notFound();
 
@@ -51,8 +52,9 @@ async function Obsah({ params }: { params: PageProps<"/klient/[id]/email/[email]
           </dl>
           <div className="mt-6 max-w-[68ch] text-[1.03rem] leading-relaxed whitespace-pre-line">{e.text}</div>
         </article>
-        <aside>
-          <UlohyZoZdroja ulohy={e.ulohy} zdroj="e-mailu" />
+        <aside className="space-y-10">
+          <UlohyZoZdroja ulohy={e.ulohy} zdroj="e-mailu" klientId={k.id} zapis={zapis} />
+          <CasZaznamu k={k} typ="email" id={e.id} ulohy={e.ulohy} zapis={zapis} />
         </aside>
       </div>
     </>

@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Cisla, Hlavicka, Nacitavanie } from "@/components/ui";
-import { UlohyZoZdroja } from "@/components/ulohy-zo-zdroja";
+import { CasZaznamu, UlohyZoZdroja } from "@/components/ulohy-zo-zdroja";
 import { dekoduj, hrefKlient } from "@/lib/cesty";
 import { datumKratko } from "@/lib/datum";
 import { type PolozkaHovor, nacitajKlienta } from "@/lib/klient";
+import { zapisCasu } from "@/lib/vykazy";
 
 export async function generateMetadata({ params }: PageProps<"/klient/[id]/hovor/[hovor]">): Promise<Metadata> {
   const { id } = await params;
@@ -56,7 +57,7 @@ function Zhrnutie({ h }: { h: PolozkaHovor }) {
 
 async function Obsah({ params }: { params: PageProps<"/klient/[id]/hovor/[hovor]">["params"] }) {
   const { id, hovor } = await params;
-  const k = await nacitajKlienta(dekoduj(id));
+  const [k, zapis] = await Promise.all([nacitajKlienta(dekoduj(id)), zapisCasu()]);
   const h = k.hovory.find((x) => x.id === dekoduj(hovor));
   if (!h) notFound();
 
@@ -91,8 +92,9 @@ async function Obsah({ params }: { params: PageProps<"/klient/[id]/hovor/[hovor]
           <p className="mt-0.5 mb-5 text-sm text-slaba">Pripravil AI zapisovateľ priamo z hovoru.</p>
           <Zhrnutie h={h} />
         </section>
-        <aside>
-          <UlohyZoZdroja ulohy={h.ulohy} zdroj="hovoru" />
+        <aside className="space-y-10">
+          <UlohyZoZdroja ulohy={h.ulohy} zdroj="hovoru" klientId={k.id} zapis={zapis} />
+          <CasZaznamu k={k} typ="hovor" id={h.id} ulohy={h.ulohy} sekundyHovoru={h.sekundy} zapis={zapis} />
         </aside>
       </div>
     </>

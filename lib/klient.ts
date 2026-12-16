@@ -6,6 +6,7 @@ import { hrefEmail, hrefHovor, hrefKlient } from "./cesty";
 import { cas, datumACas, datumKratko, denStlpec, dlzka, kedy, mesiac, naDate, sklon, teraz } from "./datum";
 import { frappeGet } from "./frappe";
 import { prvaVeta } from "./text";
+import { trvanie } from "./trvanie";
 
 // ---------- Údaje z Frappe (server skript prehlad_klient) ----------
 
@@ -54,6 +55,18 @@ type RawDetail = {
   hovory: RawHovor[];
   komunikacia: RawKomunikacia[];
   spravy: RawSprava[];
+  vykazy?: RawVykaz[];
+};
+
+type RawVykaz = {
+  id: string;
+  poradca: string;
+  datum: string;
+  minuty: number;
+  uloha: string;
+  email: string;
+  hovor: string;
+  popis: string;
 };
 
 // ---------- Tvar pre obrazovku (všetko už naformátované, dá sa poslať do prehliadača) ----------
@@ -71,6 +84,24 @@ export type Uloha = {
   termin: string | null;
   trello: string | null;
   zdroj: { typ: "hovor" | "email"; id: string; popis: string } | null;
+  /** Zapísaný čas na úlohe (minúty). */
+  minuty: number;
+};
+
+/** Zápis času na klientovi (z výkazov poradcov). */
+export type ZapisKlienta = {
+  id: string;
+  poradca: string;
+  datum: string;
+  den: string;
+  minuty: number;
+  trvanie: string;
+  uloha: string;
+  email: string;
+  hovor: string;
+  /** Na čom sa pracovalo (názov úlohy, predmet e-mailu, téma hovoru). */
+  ciel: string;
+  popis: string;
 };
 
 export type PolozkaHovor = Zaklad & {
@@ -81,6 +112,7 @@ export type PolozkaHovor = Zaklad & {
   datumDlho: string;
   odseky: Odsek[];
   dlzka: string;
+  sekundy: number;
   zmeskany: boolean;
   ktoVolal: string;
   poradcovia: string[];
@@ -122,6 +154,7 @@ export type PoradcaSuhrn = {
   spravy: number;
   emaily: number;
   posledny: string;
+  zapisane: string;
 };
 
 export type KlientDetail = {
@@ -140,6 +173,9 @@ export type KlientDetail = {
     spravyOdKlienta: number;
     poslednyKontakt: string;
     prvyKontakt: string;
+    zapisane: string;
+    zapisaneMin: number;
+    odpracovane: string;
   };
   zalozeny: string;
   poradcovia: PoradcaSuhrn[];
@@ -147,6 +183,7 @@ export type KlientDetail = {
   hovory: PolozkaHovor[];
   emaily: PolozkaEmail[];
   ulohy: Uloha[];
+  vykazy: ZapisKlienta[];
   pocty: { hovor: number; email: number; uloha: number; spravy: number };
 };
 
@@ -230,7 +267,7 @@ export function castiUlohy(predmet: string, obsah: string) {
 }
 
 function rozdelUlohu(k: RawKomunikacia, dnes: Date): Uloha & { zdrojTyp: string | null; zdrojPredmet: string | null } {
-  return { id: k.id, datum: k.datum ?? "", kedy: kedy(k.datum, dnes), zdroj: null, ...castiUlohy(k.predmet, k.obsah) };
+  return { id: k.id, datum: k.datum ?? "", kedy: kedy(k.datum, dnes), zdroj: null, minuty: 0, ...castiUlohy(k.predmet, k.obsah) };
 }
 
 /** Názov hovoru do zoznamu: téma zo zhrnutia, inak čo sa s hovorom stalo. */
@@ -264,10 +301,10 @@ export async function nacitajKlienta(id: string): Promise<KlientDetail> {
   );
 
   // Štatistika po poradcoch
-  const statPoradcu = new Map<string, { hovory: number; cas: number; spravy: number; emaily: number; posledny: string }>();
+  const statPoradcu = new Map<string, { hovory: number; cas: number; spravy: number; emaily: number; zapisane: number; posledny: string }>();
   const zapisPoradcu = (id: string, datum: string | null, co: "hovory" | "spravy" | "emaily", cas = 0) => {
     if (!id) return;
-    const s = statPoradcu.get(id) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, posledny: "" };
+    const s = statPoradcu.get(id) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, zapisane: 0, posledny: "" };
     s[co] += 1;
     s.cas += cas;
     if (datum && datum > s.posledny) s.posledny = datum;
@@ -290,6 +327,7 @@ export async function nacitajKlienta(id: string): Promise<KlientDetail> {
       datumDlho: datumACas(h.zaciatok),
       odseky,
       dlzka: dlzka(h.trvanie_s),
+      sekundy: h.trvanie_s,
       zmeskany: h.trvanie_s <= 0,
       ktoVolal: h.kto_volal === "Klient" ? "Klient" : h.kto_volal === "Poradca" ? "Poradca" : "",
       poradcovia: poradcovia.map(menoPoradcu),
@@ -369,6 +407,36 @@ export async function nacitajKlienta(id: string): Promise<KlientDetail> {
     ulohy.push(u);
   }
 
+  // Zapísaný čas (výkazy poradcov): na úlohách, e-mailoch, hovoroch a po poradcoch
+  const vykazyRaw = raw.vykazy ?? [];
+  for (const u of ulohy) u.minuty = vykazyRaw.filter((v) => v.uloha === u.id).reduce((s, v) => s + v.minuty, 0);
+  const vykazy: ZapisKlienta[] = vykazyRaw.map((v) => ({
+    id: v.id,
+    poradca: menoPoradcu(v.poradca),
+    datum: v.datum,
+    den: denStlpec(v.datum, dnes),
+    minuty: v.minuty,
+    trvanie: trvanie(v.minuty),
+    uloha: v.uloha,
+    email: v.email,
+    hovor: v.hovor,
+    ciel: v.uloha
+      ? (ulohy.find((u) => u.id === v.uloha)?.nazov ?? "Úloha")
+      : v.email
+        ? (emaily.get(v.email)?.predmet ?? "E-mail")
+        : v.hovor
+          ? (hovory.get(v.hovor)?.nazov ?? "Hovor")
+          : "",
+    popis: v.popis,
+  }));
+  for (const v of vykazyRaw) {
+    if (!v.poradca) continue;
+    const s = statPoradcu.get(v.poradca) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, zapisane: 0, posledny: "" };
+    s.zapisane += v.minuty;
+    statPoradcu.set(v.poradca, s);
+  }
+  const zapisaneMin = vykazyRaw.reduce((s, v) => s + v.minuty, 0);
+
   // Úlohy pri hovore či maili v poradí, v akom vznikli (ako kroky v zhrnutí)
   for (const z of [...hovory.values(), ...emaily.values()]) z.ulohy.sort((a, b) => a.datum.localeCompare(b.datum));
 
@@ -417,13 +485,14 @@ export async function nacitajKlienta(id: string): Promise<KlientDetail> {
 
   const poradcovia: PoradcaSuhrn[] = [...new Set([...raw.klient.poradcovia, ...statPoradcu.keys()])]
     .map((id) => {
-      const s = statPoradcu.get(id) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, posledny: "" };
+      const s = statPoradcu.get(id) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, zapisane: 0, posledny: "" };
       return {
         meno: menoPoradcu(id),
         hovory: s.hovory,
         casNaHovoroch: dlzka(s.cas),
         spravy: s.spravy,
         emaily: s.emaily,
+        zapisane: s.zapisane ? trvanie(s.zapisane) : "",
         posledny: s.posledny ? kedy(s.posledny, dnes) : "",
         _posledny: s.posledny,
       };
@@ -447,6 +516,9 @@ export async function nacitajKlienta(id: string): Promise<KlientDetail> {
       spravyOdKlienta,
       poslednyKontakt: datumy.length ? kedy(datumy[0], dnes) : "Zatiaľ žiadny",
       prvyKontakt: datumy.length ? datumKratko(datumy[datumy.length - 1]) : "",
+      zapisane: trvanie(zapisaneMin),
+      zapisaneMin,
+      odpracovane: trvanie(zapisaneMin + Math.round(casSpolu / 60)),
     },
     zalozeny: datumKratko(raw.klient.zalozeny),
     poradcovia,
@@ -454,6 +526,7 @@ export async function nacitajKlienta(id: string): Promise<KlientDetail> {
     hovory: vsetkyHovory,
     emaily: [...emaily.values()],
     ulohy: ulohy.sort((a, b) => b.datum.localeCompare(a.datum)),
+    vykazy,
     pocty: { hovor: hovory.size, email: emaily.size, uloha: ulohy.length, spravy: raw.spravy.length },
   };
 }

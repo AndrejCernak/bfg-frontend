@@ -2,11 +2,11 @@
 # Typ: API · API Method: prehlad_klient · GET /api/method/prehlad_klient?klient=<ID>
 #
 # Všetko o jednom klientovi pre webový Prehľad klientov: hovory (aj AI zhrnutia),
-# záznamy z časovej osi (e-maily, úlohy z Trella), počty správ v chate.
+# záznamy z časovej osi (e-maily, úlohy z Trella), počty správ v chate, zapísaný čas.
 # Úpravu do podoby pre obrazovku robí web, tu sú len údaje.
-# Smie len používateľ s rolou „Prehľad klientov“ (alebo System Manager).
+# Smie používateľ s rolou „Prehľad klientov“ (vedenie), „Poradca – web“ alebo System Manager.
 
-if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ["in", ["Prehľad klientov", "System Manager"]]}):
+if not frappe.db.exists("Has Role", {"parenttype": "User", "parent": frappe.session.user, "role": ["in", ["Prehľad klientov", "System Manager", "Poradca – web"]]}):
     frappe.throw("Na prehľad klientov chýba rola Prehľad klientov.", frappe.PermissionError)
 
 
@@ -130,6 +130,25 @@ for s in frappe.db.sql(
         "skupina": s.skupina or "",
     })
 
+# Zapísaný čas na klientovi (doctype Vykaz casu): kto, kedy, koľko a na čom.
+vykazy = []
+for v in frappe.db.sql(
+    """select name, poradca, datum, minuty, uloha, email, hovor, popis
+       from `tabVykaz casu` where klient = %(k)s order by datum desc, creation desc limit 3000""",
+    {"k": kid},
+    as_dict=True,
+):
+    vykazy.append({
+        "id": v.name,
+        "poradca": v.poradca or "",
+        "datum": str(v.datum),
+        "minuty": int(v.minuty or 0),
+        "uloha": v.uloha or "",
+        "email": v.email or "",
+        "hovor": v.hovor or "",
+        "popis": v.popis or "",
+    })
+
 frappe.response["message"] = {
     "klient": {
         "id": k.name,
@@ -143,4 +162,5 @@ frappe.response["message"] = {
     "hovory": hovory,
     "komunikacia": komunikacia,
     "spravy": spravy,
+    "vykazy": vykazy,
 }
