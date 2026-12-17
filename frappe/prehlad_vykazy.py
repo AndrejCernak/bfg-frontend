@@ -1,14 +1,15 @@
 # Server Script „Prehľad klientov – výkazy“
 # Typ: API · API Method: prehlad_vykazy
 #
-#   GET  ?akcia=ja                                   → kto je prihlásený (meno, poradca, vedenie)
+#   GET  ?akcia=ja                                   → kto je prihlásený (meno, poradca, vedenie; vedeniu aj zoznam poradcov)
 #   GET  ?akcia=zoznam&od=YYYY-MM-DD&do=…&poradca=…&klient=…
 #                                                    → zápisy času + hovory s klientmi (čas z hovoru sa ráta sám)
 #   GET  ?akcia=moznosti                             → klienti a ich úlohy, e-maily a hovory pre formulár
-#   POST akcia=zapis  klient, datum, minuty, popis, uloha | email | hovor
+#   POST akcia=zapis  klient, datum, minuty, popis, uloha | email | hovor, poradca (len vedenie)
 #   POST akcia=zmaz   id
 #
-# Vedenie (rola „Prehľad klientov“ alebo System Manager) vidí čas všetkých poradcov.
+# Vedenie (rola „Prehľad klientov“ alebo System Manager) vidí čas všetkých poradcov a môže ho zapísať
+# za ktoréhokoľvek poradcu (napr. keď poradca nahlási čas ústne). Zmazať môže to, čo samo zapísalo.
 # Poradca (rola „Poradca – web“; e-mail účtu = e-mail v doctype Poradca) vidí a zapisuje len svoj čas.
 # Zápisy sú v doctype „Vykaz casu“ (poradca, datum, minuty, klient, uloha, email, hovor, popis).
 
@@ -86,6 +87,11 @@ vysledok = None
 if akcia == "ja":
     meno = frappe.db.get_value("User", POUZIVATEL, "full_name") or POUZIVATEL
     vysledok = {"meno": ja["meno"] if ja else meno, "poradca": ja["id"] if ja else None, "vedenie": vedenie}
+    if vedenie:
+        vysledok["poradcovia"] = [
+            {"id": p.name, "meno": p.meno or p.name}
+            for p in sorted(frappe.db.sql("""select name, meno from `tabPoradca`""", as_dict=True), key=lambda x: (x.meno or x.name).lower())
+        ]
 
 elif akcia == "zoznam":
     dnes = frappe.utils.getdate(frappe.utils.nowdate())
@@ -101,10 +107,12 @@ elif akcia == "zoznam":
 
     poradcovia = {}
     poradca_podla_emailu = {}
+    email_poradcu = {}
     for p in frappe.db.sql("""select name, meno, email from `tabPoradca`""", as_dict=True):
         poradcovia[p.name] = p.meno or p.name
         if p.email:
             poradca_podla_emailu[p.email.strip().lower()] = p.name
+            email_poradcu[p.name] = p.email.strip().lower()
 
     podmienky = "v.datum between %(od)s and %(do)s"
     if poradca:
@@ -113,7 +121,8 @@ elif akcia == "zoznam":
         podmienky = podmienky + " and v.klient = %(k)s"
     zapisy = []
     for v in frappe.db.sql(
-        """select v.name, v.poradca, v.datum, v.minuty, v.klient, v.uloha, v.email, v.hovor, v.popis, v.creation,
+        """select v.name, v.poradca, v.datum, v.minuty, v.klient, v.uloha, v.email, v.hovor, v.popis, v.creation, v.owner,
+                  coalesce(nullif(o.full_name, ''), v.owner) as owner_meno,
                   u.subject as uloha_predmet, u.content as uloha_obsah, e.subject as email_predmet,
                   h.ai_zhrnutie as hovor_zhrnutie, h.ai_stav as hovor_stav,
                   coalesce(timestamp(h.zaciatok_datum, h.zaciatok_cas), h.creation) as hovor_datum
@@ -121,6 +130,7 @@ elif akcia == "zoznam":
            left join `tabCommunication` u on u.name = v.uloha
            left join `tabCommunication` e on e.name = v.email
            left join `tabDennik hovorov` h on h.name = v.hovor
+           left join `tabUser` o on o.name = v.owner
            where """ + podmienky + """
            order by v.datum desc, v.creation desc limit 3000""",
         {"od": od, "do": do, "p": poradca, "k": klient},
@@ -143,7 +153,9 @@ elif akcia == "zoznam":
             "ciel": ciel,
             "popis": v.popis or "",
             "zapisane": cas(v.creation),
-            "moze_zmazat": bool(ja and v.poradca == ja["id"]) or "System Manager" in roly,
+            # Kto zápis urobil, ak to nebol samotný poradca (napr. vedenie za neho).
+            "zapisal": v.owner_meno if str(v.owner or "").strip().lower() != email_poradcu.get(v.poradca, "") else "",
+            "moze_zmazat": bool(ja and v.poradca == ja["id"]) or "System Manager" in roly or (vedenie and v.owner == POUZIVATEL),
         })
 
     # Hovory s klientmi: čas sa ráta sám každému poradcovi, ktorý bol v hovore.
@@ -204,18 +216,17 @@ elif akcia == "zoznam":
     }
 
 elif akcia == "moznosti":
-    moji = {}
-    if ja:
-        for r in frappe.db.sql(
-            """select parent from `tabPoradca Klienta`
-               where parenttype = 'Klient' and typ_uzivatela = 'Poradca' and uzivatel_link = %(p)s""",
-            {"p": ja["id"]},
-            as_dict=True,
-        ):
-            moji[r.parent] = 1
+    poradcovia_klienta = {}
+    for r in frappe.db.sql(
+        """select parent, uzivatel_link from `tabPoradca Klienta`
+           where parenttype = 'Klient' and typ_uzivatela = 'Poradca' and ifnull(uzivatel_link, '') != ''""",
+        as_dict=True,
+    ):
+        poradcovia_klienta[r.parent] = poradcovia_klienta.get(r.parent, []) + [r.uzivatel_link]
     zoznam = {}
     for kid in klienti:
-        zoznam[kid] = {"id": kid, "moj": bool(moji.get(kid)), "ulohy": [], "emaily": [], "hovory": []}
+        pk = poradcovia_klienta.get(kid, [])
+        zoznam[kid] = {"id": kid, "moj": bool(ja and ja["id"] in pk), "poradcovia": pk, "ulohy": [], "emaily": [], "hovory": []}
 
     for c in frappe.db.sql(
         """select c.name, c.subject, c.communication_medium as medium, c.communication_date as datum, l.link_name as klient
@@ -258,8 +269,18 @@ elif akcia == "moznosti":
     vysledok = {"klienti": sorted(zoznam.values(), key=lambda x: (not x["moj"], x["id"].lower()))}
 
 elif akcia == "zapis":
-    if not ja:
-        frappe.throw("Tento účet nie je prepojený so žiadnym poradcom, čas sa nedá zapísať.", frappe.PermissionError)
+    za_koho = str(frappe.form_dict.get("poradca") or "").strip()
+    if za_koho and not (ja and za_koho == ja["id"]):
+        if not vedenie:
+            frappe.throw("Zapisovať môžete len svoj čas.", frappe.PermissionError)
+        if not frappe.db.exists("Poradca", za_koho):
+            frappe.throw("Vybraný poradca neexistuje.")
+    elif not za_koho:
+        if not ja:
+            if vedenie:
+                frappe.throw("Vyberte poradcu, za ktorého čas zapisujete.")
+            frappe.throw("Tento účet nie je prepojený so žiadnym poradcom, čas sa nedá zapísať.", frappe.PermissionError)
+        za_koho = ja["id"]
     klient = str(frappe.form_dict.get("klient") or "").strip()
     if not klienti.get(klient):
         frappe.throw("Vyberte klienta.")
@@ -283,7 +304,7 @@ elif akcia == "zapis":
 
     doc = frappe.get_doc({
         "doctype": "Vykaz casu",
-        "poradca": ja["id"],
+        "poradca": za_koho,
         "datum": datum,
         "minuty": minuty,
         "klient": klient,
@@ -299,9 +320,9 @@ elif akcia == "zmaz":
     vid = str(frappe.form_dict.get("id") or "").strip()
     if not vid or not frappe.db.exists("Vykaz casu", vid):
         frappe.throw("Zápis neexistuje.", frappe.DoesNotExistError)
-    vlastnik = frappe.db.get_value("Vykaz casu", vid, "poradca")
-    if not ((ja and vlastnik == ja["id"]) or "System Manager" in roly):
-        frappe.throw("Zmazať môžete len svoj zápis.", frappe.PermissionError)
+    zapis = frappe.db.get_value("Vykaz casu", vid, ["poradca", "owner"], as_dict=True)
+    if not ((ja and zapis.poradca == ja["id"]) or "System Manager" in roly or (vedenie and zapis.owner == POUZIVATEL)):
+        frappe.throw("Zmazať môžete len svoj zápis alebo ten, ktorý ste zapísali vy.", frappe.PermissionError)
     frappe.delete_doc("Vykaz casu", vid, ignore_permissions=True)
     vysledok = {"zmazane": vid}
 

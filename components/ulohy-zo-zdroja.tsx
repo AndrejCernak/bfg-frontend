@@ -1,9 +1,10 @@
 import type { KlientDetail, Uloha } from "@/lib/klient";
 import { minutyHovoru, trvanie } from "@/lib/trvanie";
+import type { ZapisInfo } from "@/lib/vykazy";
 import { Sekcia, TrelloTlacidlo } from "./ui";
 import { ZapisCasu } from "./zapis-casu";
 
-type Zapis = { dnes: string } | null;
+type Zapis = ZapisInfo | null;
 
 /** Bočný panel pri hovore či e-maile: úlohy, ktoré z neho vznikli v Trelle. */
 export function UlohyZoZdroja({
@@ -48,8 +49,9 @@ export function UlohyZoZdroja({
                   <ZapisCasu
                     klient={klientId}
                     ciel={`uloha:${u.id}`}
-                    dnes={zapis.dnes}
+                    zapis={zapis}
                     zapisane={u.minuty ? trvanie(u.minuty) : undefined}
+                    navrh={u.riesitel}
                   />
                 )}
               </div>
@@ -72,6 +74,7 @@ export function CasZaznamu({
   ulohy,
   sekundyHovoru = 0,
   zapis,
+  navrh,
 }: {
   k: KlientDetail;
   typ: "email" | "hovor";
@@ -79,6 +82,8 @@ export function CasZaznamu({
   ulohy: Uloha[];
   sekundyHovoru?: number;
   zapis: Zapis;
+  /** Poradca, ktorý sa vedeniu predvolí (napr. ten, kto bol v hovore). */
+  navrh?: string | null;
 }) {
   const ulohyPodlaId = new Map(ulohy.map((u) => [u.id, u.nazov]));
   const zapisy = k.vykazy.filter((v) => v[typ] === id || ulohyPodlaId.has(v.uloha));
@@ -120,7 +125,7 @@ export function CasZaznamu({
       </ul>
       {zapis && (
         <div className="mt-3">
-          <ZapisCasu klient={k.id} ciel={`${typ}:${id}`} dnes={zapis.dnes} />
+          <ZapisCasu klient={k.id} ciel={`${typ}:${id}`} zapis={zapis} navrh={navrh} />
         </div>
       )}
     </section>

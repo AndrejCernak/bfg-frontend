@@ -7,7 +7,7 @@ import { IkonaVpravo } from "@/components/ikony";
 import { Cisla, Hlavicka, Nacitavanie, Prazdne, Sekcia, Typ, tlacidlo } from "@/components/ui";
 import { FormularVykazu, ZmazatZapis } from "@/components/zapis-casu";
 import { sklon } from "@/lib/datum";
-import { type DenVykazu, type SuhrnRiadok, dnesIso, nacitajMoznosti, nacitajVykazy } from "@/lib/vykazy";
+import { type DenVykazu, type SuhrnRiadok, nacitajMoznosti, nacitajVykazy, zapisCasu } from "@/lib/vykazy";
 
 export const metadata: Metadata = { title: "Výkazy času" };
 
@@ -33,8 +33,8 @@ function adresa(f: { mesiac: string; poradca?: string; klient?: string }, zaklad
 async function Obsah({ searchParams }: { searchParams: Promise<Hladanie> }) {
   const h = await searchParams;
   const f = { mesiac: jeden(h.mesiac), poradca: jeden(h.poradca), klient: jeden(h.klient) };
-  const v = await nacitajVykazy(f);
-  const [moznosti, dnes] = v.ja.poradca ? await Promise.all([nacitajMoznosti(), dnesIso()]) : [[], ""];
+  const [v, zapis] = await Promise.all([nacitajVykazy(f), zapisCasu()]);
+  const moznosti = zapis ? await nacitajMoznosti() : [];
   const filter = { mesiac: v.mesiac.kluc, poradca: v.poradca || undefined, klient: v.klient || undefined };
   const vsetciPoradcovia = v.ja.vedenie && !v.poradca;
   const menoPoradcu = v.poradcovia.find((p) => p.id === v.poradca)?.meno;
@@ -45,7 +45,7 @@ async function Obsah({ searchParams }: { searchParams: Promise<Hladanie> }) {
         nadpis="Výkazy času"
         popis={
           v.ja.vedenie
-            ? "Koľko času venovali poradcovia klientom. Hovory s klientmi sa rátajú samé, ostatnú prácu si poradcovia zapisujú k úlohám a e-mailom."
+            ? "Koľko času venovali poradcovia klientom. Hovory s klientmi sa rátajú samé, ostatnú prácu si poradcovia zapisujú k úlohám a e-mailom. Za poradcu ju môžete zapísať aj vy."
             : "Váš čas na klientoch. Hovory s klientmi sa rátajú samé, ostatnú prácu si zapíšte tu alebo priamo pri úlohe či e-maile."
         }
         akcie={
@@ -55,12 +55,18 @@ async function Obsah({ searchParams }: { searchParams: Promise<Hladanie> }) {
         }
       />
 
-      {v.ja.poradca && (
+      {zapis && (
         <section className="mb-10" aria-labelledby="zapis-nadpis">
           <h2 id="zapis-nadpis" className="mb-2 text-[1.05rem] font-semibold">
-            Zapísať čas
+            {zapis.poradcovia && !zapis.ja ? "Zapísať čas za poradcu" : "Zapísať čas"}
           </h2>
-          <FormularVykazu klienti={moznosti} dnes={dnes} klient={v.klient || undefined} ciel={jeden(h.ciel)} />
+          <FormularVykazu
+            klienti={moznosti}
+            zapis={zapis}
+            klient={v.klient || undefined}
+            ciel={jeden(h.ciel)}
+            poradca={v.poradca || undefined}
+          />
         </section>
       )}
 
@@ -192,6 +198,12 @@ function Den({ den, sPoradcom }: { den: DenVykazu; sPoradcom: boolean }) {
                   <>
                     <span aria-hidden>·</span>
                     <span className="text-slaba">rátané z hovoru</span>
+                  </>
+                )}
+                {r.zapisal && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span className="text-slaba">zapísal(a) {r.zapisal}</span>
                   </>
                 )}
               </p>

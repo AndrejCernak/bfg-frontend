@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { sklon } from "@/lib/datum";
+import type { ZapisInfo } from "@/lib/vykazy";
 import { normalizuj } from "@/lib/text";
 import { Hladanie, Panel, Pocet } from "./hladanie";
 import { ZapisCasu } from "./zapis-casu";
@@ -39,8 +40,8 @@ export function ZoznamUloh({
 }: {
   ulohy: UlohaZobrazenie[];
   sHladanim?: boolean;
-  /** Prihlásený poradca si môže pri úlohe zapísať čas. */
-  zapis?: { dnes: string } | null;
+  /** Poradca si pri úlohe zapíše čas, vedenie ho zapíše za poradcu. */
+  zapis?: ZapisInfo | null;
 }) {
   const [hladat, setHladat] = useState("");
   const sKlientom = ulohy.some((u) => u.klient);
@@ -98,7 +99,13 @@ export function ZoznamUloh({
                 </p>
                 {zapis && (
                   <div className="mt-2">
-                    <ZapisCasu klient={u.klientId} ciel={`uloha:${u.id}`} dnes={zapis.dnes} zapisane={u.zapisane ?? undefined} />
+                    <ZapisCasu
+                      klient={u.klientId}
+                      ciel={`uloha:${u.id}`}
+                      zapis={zapis}
+                      zapisane={u.zapisane ?? undefined}
+                      navrh={u.riesitel}
+                    />
                   </div>
                 )}
               </div>

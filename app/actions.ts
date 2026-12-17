@@ -39,7 +39,10 @@ export async function odhlasit(): Promise<void> {
 
 export type StavZapisu = { ok: boolean; chyba: string | null; pocet: number };
 
-/** Zapíše poradcovi čas na klienta (a voliteľne na úlohu, e-mail alebo hovor). */
+/**
+ * Zapíše čas na klienta (a voliteľne na úlohu, e-mail alebo hovor). Poradca za seba,
+ * vedenie za poradcu z poľa „poradca“ (Frappe overí, či smie).
+ */
 export async function zapisatCas(stav: StavZapisu, formData: FormData): Promise<StavZapisu> {
   const chyba = (text: string): StavZapisu => ({ ok: false, chyba: text, pocet: stav.pocet });
   const klient = String(formData.get("klient") ?? "").trim();
@@ -55,6 +58,9 @@ export async function zapisatCas(stav: StavZapisu, formData: FormData): Promise<
     datum: String(formData.get("datum") ?? ""),
     popis: String(formData.get("popis") ?? "").trim(),
   };
+  const poradca = String(formData.get("poradca") ?? "").trim();
+  if (formData.has("poradca") && !poradca) return chyba("Vyberte poradcu, za ktorého čas zapisujete.");
+  if (poradca) data.poradca = poradca;
   const ciel = String(formData.get("ciel") ?? "");
   const i = ciel.indexOf(":");
   const typ = i > 0 ? ciel.slice(0, i) : "";

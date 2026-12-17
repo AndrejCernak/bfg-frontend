@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import type { ZapisInfo } from "@/lib/vykazy";
 import { IkonaVpravo } from "./ikony";
 import { Prazdne, TrelloTlacidlo, Typ, type TypKomunikacie, zoznam } from "./ui";
 import { type UlohaZobrazenie, ZoznamUloh } from "./zoznam-uloh";
@@ -77,7 +78,7 @@ export function OsKlienta({
 }: {
   riadky: RiadokOsi[];
   ulohy: UlohaZobrazenie[];
-  zapis?: { dnes: string } | null;
+  zapis?: ZapisInfo | null;
 }) {
   const [zalozka, setZalozka] = useState<Zalozka>("vsetko");
   const pocet = (t: TypKomunikacie) => riadky.filter((r) => r.typ === t).length;

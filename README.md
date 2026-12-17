@@ -9,7 +9,8 @@ všetku komunikáciu a čas, ktorý mu firma venovala:
 - **správy v chate** (len počty, obsah sa na serveri neukladá),
 - súhrny: počet hovorov, čas na hovoroch, e-maily, úlohy, správy, kto s klientom komunikuje,
 - **výkazy času:** poradca si zapíše čas na úlohe, e-maile, hovore alebo všeobecne na klientovi;
-  hovory s klientmi sa do výkazu rátajú samé. Vedenie vidí čas všetkých poradcov a stiahne ho do Excelu.
+  hovory s klientmi sa do výkazu rátajú samé. Vedenie vidí čas všetkých poradcov, môže ho zapísať
+  za poradcu (napr. keď ho nahlási ústne) a stiahne ho do Excelu.
 
 Frappe ostáva backend a všetko je v ňom ďalej aj na časovej osi klienta (Activity).
 Appka okrem výkazov času nič nemení.
@@ -23,7 +24,8 @@ prehliadač ──► Next.js (Vercel) ──► Frappe API (server skripty) ─
 - **Prihlásenie:** e-mail a heslo používateľa vo Frappe. Next.js si od Frappe vezme
   reláciu (`sid`) a uloží ju do bezpečného cookie (`httpOnly`). Prehliadač Frappe priamo nevolá.
 - **Prístup:** overuje Frappe pri každom načítaní.
-  - rola **Prehľad klientov** (alebo System Manager) = vedenie: všetko vrátane času všetkých poradcov,
+  - rola **Prehľad klientov** (alebo System Manager) = vedenie: všetko vrátane času všetkých poradcov;
+    čas zapíše za vybraného poradcu a zmazať môže to, čo samo zapísalo,
   - rola **Poradca – web** = poradca: vidí klientov a ich komunikáciu, zapisuje a vidí len svoj čas.
     Účet sa spáruje s poradcom podľa e-mailu (e-mail používateľa = e-mail v doctype Poradca).
 - **Údaje:** štyri server skripty vo Frappe (priečinok `frappe/`):

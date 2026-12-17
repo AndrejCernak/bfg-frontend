@@ -12,15 +12,25 @@ import { minutyHovoru, trvanie } from "./trvanie";
 // Výkazy času (server skript prehlad_vykazy): zapísaná práca poradcov na úlohách,
 // e-mailoch a hovoroch klientov + hovory s klientmi, ktorých čas sa ráta sám.
 
-export type Ja = { meno: string; poradca: string | null; vedenie: boolean };
+export type PoradcaVolba = { id: string; meno: string };
+
+/** Prihlásený používateľ. Vedenie dostane aj zoznam poradcov, za ktorých môže zapisovať čas. */
+export type Ja = { meno: string; poradca: string | null; vedenie: boolean; poradcovia?: PoradcaVolba[] };
+
+/**
+ * Kto smie zapisovať čas a za koho. Poradca vždy za seba (`poradcovia` je null),
+ * vedenie za ktoréhokoľvek poradcu (`ja` je jeho vlastný poradca, ak ním je).
+ */
+export type ZapisInfo = { dnes: string; ja: string | null; poradcovia: PoradcaVolba[] | null };
 
 /** Kto je prihlásený. Raz za požiadavku, aj keď sa pýta viac komponentov. */
 export const nacitajJa = cache(() => frappeGet<Ja>("prehlad_vykazy", { akcia: "ja" }));
 
-/** Ak je prihlásený poradca, smie zapisovať čas: vráti dnešný dátum pre formulár. Vedeniu null. */
-export async function zapisCasu(): Promise<{ dnes: string } | null> {
+/** Či a za koho smie prihlásený zapisovať čas (poradca za seba, vedenie za poradcov). Inak null. */
+export async function zapisCasu(): Promise<ZapisInfo | null> {
   const ja = await nacitajJa();
-  return ja.poradca ? { dnes: await dnesIso() } : null;
+  if (!ja.poradca && !ja.vedenie) return null;
+  return { dnes: await dnesIso(), ja: ja.poradca, poradcovia: ja.vedenie ? (ja.poradcovia ?? []) : null };
 }
 
 /** Dnešný dátum „RRRR-MM-DD“ v slovenskom čase (predvolený dátum vo formulároch). */
@@ -41,6 +51,8 @@ type RawZapis = {
   ciel: RawCiel | null;
   popis: string;
   zapisane: string | null;
+  /** Kto zápis urobil, ak nie samotný poradca (napr. vedenie za neho). */
+  zapisal?: string;
   moze_zmazat: boolean;
 };
 
@@ -81,6 +93,7 @@ export type RiadokVykazu = {
   externy: boolean;
   popis: string;
   poradca: string;
+  zapisal: string;
   mozeZmazat: boolean;
   poradie: string;
 };
@@ -146,6 +159,7 @@ export async function nacitajVykazy(f: { mesiac?: string; poradca?: string; klie
       ...ciel(z),
       popis: z.ciel ? z.popis : "",
       poradca: z.poradca_meno,
+      zapisal: z.zapisal ?? "",
       mozeZmazat: z.moze_zmazat,
       poradie: `${z.datum} ${z.zapisane ?? ""}`,
     })),
@@ -168,6 +182,7 @@ export async function nacitajVykazy(f: { mesiac?: string; poradca?: string; klie
           externy: false,
           popis: "",
           poradca: h.poradca_meno,
+          zapisal: "",
           mozeZmazat: false,
           poradie: h.datum!,
         };
@@ -235,12 +250,13 @@ export async function nacitajVykazy(f: { mesiac?: string; poradca?: string; klie
 
 type RawMoznost = { id: string; nazov: string; datum: string | null };
 type RawMoznosti = {
-  klienti: { id: string; moj: boolean; ulohy: RawMoznost[]; emaily: RawMoznost[]; hovory: RawMoznost[] }[];
+  klienti: { id: string; poradcovia?: string[]; ulohy: RawMoznost[]; emaily: RawMoznost[]; hovory: RawMoznost[] }[];
 };
 
 export type MoznostKlienta = {
   id: string;
-  moj: boolean;
+  /** Poradcovia priradení ku klientovi (ich klienti sú vo formulári navrchu). */
+  poradcovia: string[];
   skupiny: { nazov: string; moznosti: { hodnota: string; nazov: string }[] }[];
 };
 
@@ -250,7 +266,7 @@ export async function nacitajMoznosti(): Promise<MoznostKlienta[]> {
   const raw = await frappeGet<RawMoznosti>("prehlad_vykazy", { akcia: "moznosti" });
   return raw.klienti.map((k) => ({
     id: k.id,
-    moj: k.moj,
+    poradcovia: k.poradcovia ?? [],
     skupiny: [
       { nazov: "Úlohy", moznosti: k.ulohy.map((u) => ({ hodnota: `uloha:${u.id}`, nazov: skrat(u.nazov) })) },
       {

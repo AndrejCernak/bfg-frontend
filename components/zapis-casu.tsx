@@ -3,8 +3,9 @@
 import { startTransition, useActionState, useId, useState, useTransition } from "react";
 
 import { type StavZapisu, zapisatCas, zmazatCas } from "@/app/actions";
-import type { MoznostKlienta } from "@/lib/vykazy";
+import { normalizuj } from "@/lib/text";
 import { naMinuty, trvanie } from "@/lib/trvanie";
+import type { MoznostKlienta, PoradcaVolba, ZapisInfo } from "@/lib/vykazy";
 import { IkonaHodiny } from "./ikony";
 
 const pole =
@@ -101,6 +102,46 @@ function Chyba({ text }: { text: string | null }) {
   ) : null;
 }
 
+/**
+ * Predvolený poradca pre vedenie: navrhnutý (riešiteľ úlohy, poradca v hovore), ak je to poradca,
+ * inak vlastný poradca prihláseného, inak nikto (musí vybrať).
+ */
+function predvolenyPoradca(zapis: ZapisInfo, navrh?: string | null): string {
+  const n = normalizuj((navrh ?? "").trim());
+  const zhoda = n ? zapis.poradcovia?.find((p) => normalizuj(p.meno) === n || normalizuj(p.id) === n) : undefined;
+  return zhoda?.id ?? zapis.ja ?? "";
+}
+
+/** Výber poradcu, za ktorého vedenie zapisuje čas. */
+function ZaKoho({
+  poradcovia,
+  ja,
+  hodnota,
+  zmen,
+}: {
+  poradcovia: PoradcaVolba[];
+  ja: string | null;
+  hodnota: string;
+  zmen: (id: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className={stitok}>
+        Za koho
+      </label>
+      <select id={id} name="poradca" value={hodnota} onChange={(e) => zmen(e.target.value)} required className={pole}>
+        <option value="">Vyberte poradcu</option>
+        {poradcovia.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.id === ja ? `${p.meno} (vy)` : p.meno}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /** Odošle formulár bez automatického vyčistenia (pri chybe ostanú zadané hodnoty). */
 function odoslat(akcia: (d: FormData) => void) {
   return (e: React.FormEvent<HTMLFormElement>) => {
@@ -112,10 +153,24 @@ function odoslat(akcia: (d: FormData) => void) {
 
 /**
  * Tlačidlo „Zapísať čas“ pri úlohe, e-maile alebo hovore. Po kliknutí sa rozbalí malý formulár.
- * `ciel` je „uloha:ID“, „email:ID“ alebo „hovor:ID“.
+ * `ciel` je „uloha:ID“, „email:ID“ alebo „hovor:ID“. Vedenie vyberá aj poradcu; `navrh` je meno
+ * poradcu, ktorý sa predvolí (riešiteľ úlohy, poradca v hovore).
  */
-export function ZapisCasu({ klient, ciel, dnes, zapisane }: { klient: string; ciel: string; dnes: string; zapisane?: string }) {
+export function ZapisCasu({
+  klient,
+  ciel,
+  zapis,
+  zapisane,
+  navrh,
+}: {
+  klient: string;
+  ciel: string;
+  zapis: ZapisInfo;
+  zapisane?: string;
+  navrh?: string | null;
+}) {
   const [otvorene, setOtvorene] = useState(false);
+  const [poradca, setPoradca] = useState(() => predvolenyPoradca(zapis, navrh));
   const [stav, akcia, caka] = useActionState(zapisatCas, ZACIATOK);
   const [videnyPocet, setVidenyPocet] = useState(0);
   if (stav.pocet !== videnyPocet) {
@@ -144,7 +199,8 @@ export function ZapisCasu({ klient, ciel, dnes, zapisane }: { klient: string; ci
     <form onSubmit={odoslat(akcia)} className="mt-1 space-y-3 rounded-md border border-linka bg-papier p-3 text-left">
       <input type="hidden" name="klient" value={klient} />
       <input type="hidden" name="ciel" value={ciel} />
-      <PoliaCasu dnes={dnes} autoFocus />
+      {zapis.poradcovia && <ZaKoho poradcovia={zapis.poradcovia} ja={zapis.ja} hodnota={poradca} zmen={setPoradca} />}
+      <PoliaCasu dnes={zapis.dnes} autoFocus />
       <Chyba text={stav.chyba} />
       <div className="flex items-center gap-2">
         <button type="submit" disabled={caka} className={hlavneTlacidlo}>
@@ -158,19 +214,23 @@ export function ZapisCasu({ klient, ciel, dnes, zapisane }: { klient: string; ci
   );
 }
 
-/** Celý formulár na stránke Výkazy: klient, na čom ste pracovali, čas. */
+/** Celý formulár na stránke Výkazy: (za koho,) klient, na čom ste pracovali, čas. */
 export function FormularVykazu({
   klienti,
-  dnes,
+  zapis,
   klient: predvolenyKlient = "",
   ciel: predvolenyCiel = "",
+  poradca: navrhPoradcu,
 }: {
   klienti: MoznostKlienta[];
-  dnes: string;
+  zapis: ZapisInfo;
   klient?: string;
   ciel?: string;
+  /** Predvolený poradca pre vedenie (napr. z filtra). */
+  poradca?: string;
 }) {
   const id = useId();
+  const [poradca, setPoradca] = useState(() => predvolenyPoradca(zapis, navrhPoradcu));
   const [klient, setKlient] = useState(klienti.some((k) => k.id === predvolenyKlient) ? predvolenyKlient : "");
   const [ciel, setCiel] = useState(predvolenyCiel);
   const [stav, akcia, caka] = useActionState(zapisatCas, ZACIATOK);
@@ -181,12 +241,23 @@ export function FormularVykazu({
     setCiel("");
   }
   const vybrany = klienti.find((k) => k.id === klient);
-  const moji = klienti.filter((k) => k.moj);
-  const ostatni = klienti.filter((k) => !k.moj);
+  // Klienti poradcu, za ktorého sa zapisuje, idú navrch.
+  const zaKoho = zapis.poradcovia ? poradca : zapis.ja;
+  const moji = zaKoho ? klienti.filter((k) => k.poradcovia.includes(zaKoho)) : [];
+  const ostatni = klienti.filter((k) => !moji.includes(k));
+  const menoZaKoho = zapis.poradcovia?.find((p) => p.id === zaKoho)?.meno;
+  const nadpisMojich = zaKoho === zapis.ja ? "Moji klienti" : `Klienti poradcu ${menoZaKoho ?? zaKoho}`;
 
   return (
     <form onSubmit={odoslat(akcia)} className="space-y-4 rounded-lg border border-linka bg-white p-5">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div
+        className={
+          zapis.poradcovia
+            ? "grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,15rem)_minmax(0,17rem)_minmax(0,1fr)]"
+            : "grid gap-4 md:grid-cols-2"
+        }
+      >
+        {zapis.poradcovia && <ZaKoho poradcovia={zapis.poradcovia} ja={zapis.ja} hodnota={poradca} zmen={setPoradca} />}
         <div>
           <label htmlFor={`${id}-k`} className={stitok}>
             Klient
@@ -204,7 +275,7 @@ export function FormularVykazu({
           >
             <option value="">Vyberte klienta</option>
             {moji.length > 0 && (
-              <optgroup label="Moji klienti">
+              <optgroup label={nadpisMojich}>
                 {moji.map((k) => (
                   <option key={k.id} value={k.id}>
                     {k.id}
@@ -221,7 +292,7 @@ export function FormularVykazu({
             </optgroup>
           </select>
         </div>
-        <div>
+        <div className={zapis.poradcovia ? "md:col-span-2 xl:col-span-1" : ""}>
           <label htmlFor={`${id}-c`} className={stitok}>
             Na čom ste pracovali <span className="font-normal text-slaba">(nepovinné)</span>
           </label>
@@ -246,7 +317,7 @@ export function FormularVykazu({
           </select>
         </div>
       </div>
-      <PoliaCasu key={stav.pocet} dnes={dnes} siroke />
+      <PoliaCasu key={stav.pocet} dnes={zapis.dnes} siroke />
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={caka} className={hlavneTlacidlo}>
           {caka ? "Ukladám…" : "Zapísať čas"}
@@ -258,7 +329,7 @@ export function FormularVykazu({
   );
 }
 
-/** Zmazanie vlastného zápisu (s potvrdením). */
+/** Zmazanie zápisu (s potvrdením): vlastného, alebo ktorý vedenie zapísalo za poradcu. */
 export function ZmazatZapis({ id, popis }: { id: string; popis: string }) {
   const [caka, spusti] = useTransition();
   const [chyba, setChyba] = useState<string | null>(null);

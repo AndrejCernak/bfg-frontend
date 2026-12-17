@@ -94,7 +94,15 @@ async function Obsah({ params }: { params: PageProps<"/klient/[id]/hovor/[hovor]
         </section>
         <aside className="space-y-10">
           <UlohyZoZdroja ulohy={h.ulohy} zdroj="hovoru" klientId={k.id} zapis={zapis} />
-          <CasZaznamu k={k} typ="hovor" id={h.id} ulohy={h.ulohy} sekundyHovoru={h.sekundy} zapis={zapis} />
+          <CasZaznamu
+            k={k}
+            typ="hovor"
+            id={h.id}
+            ulohy={h.ulohy}
+            sekundyHovoru={h.sekundy}
+            zapis={zapis}
+            navrh={h.poradcovia.length === 1 ? h.poradcovia[0] : null}
+          />
         </aside>
       </div>
     </>
