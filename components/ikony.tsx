@@ -68,14 +68,6 @@ export const IkonaVon = (p: P) => (
   </svg>
 );
 
-export const IkonaNastenka = (p: P) => (
-  <svg {...zaklad(p)}>
-    <rect x="3" y="3" width="18" height="18" rx="2.5" />
-    <rect x="6.5" y="6.5" width="4" height="10" rx="1" />
-    <rect x="13.5" y="6.5" width="4" height="6" rx="1" />
-  </svg>
-);
-
 export const IkonaOdkaz = (p: P) => (
   <svg {...zaklad(p)}>
     <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
@@ -86,5 +78,56 @@ export const IkonaHodiny = (p: P) => (
   <svg {...zaklad(p)}>
     <circle cx="12" cy="12" r="8.5" />
     <path d="M12 7.5V12l3 2" />
+  </svg>
+);
+
+export const IkonaReport = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="M4 20V4M4 20h16M8.5 16v-5M13 16V7.5M17.5 16v-3" />
+  </svg>
+);
+
+export const IkonaNastavenia = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </svg>
+);
+
+export const IkonaPlus = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
+export const IkonaMinus = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="M5 12h14" />
+  </svg>
+);
+
+export const IkonaZavriet = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </svg>
+);
+
+export const IkonaHotovo = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);
+
+export const IkonaKalendar = (p: P) => (
+  <svg {...zaklad(p)}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </svg>
+);
+
+export const IkonaStiahnut = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14" />
   </svg>
 );

@@ -44,7 +44,7 @@ export function ZoznamHovorov({ hovory }: { hovory: HovorRiadok[] }) {
               <Link href={h.href} className={`${zoznam.riadok} ${STLPCE}`}>
                 {/* mobil */}
                 <span className="block xl:hidden">
-                  <span className={`block font-medium ${h.bezTemy ? "text-tlmena" : ""}`}>{h.nazov}</span>
+                  <span className={`block ${h.bezTemy ? "text-tlmena" : "font-bold"}`}>{h.nazov}</span>
                   <span className="mt-0.5 block text-sm text-tlmena">
                     {h.klient} · {h.den} {h.cas}
                     {h.dlzka && ` · ${h.dlzka}`}
@@ -53,23 +53,23 @@ export function ZoznamHovorov({ hovory }: { hovory: HovorRiadok[] }) {
                 </span>
                 {/* počítač */}
                 <span className="hidden xl:contents">
-                  <span className="text-[0.94rem] tabular-nums">
-                    {h.den} <span className="text-slaba">{h.cas}</span>
+                  <span className="text-[0.94rem]">
+                    {h.den} <span className="text-tlmena">{h.cas}</span>
                   </span>
                   <span className="truncate">{h.klient}</span>
                   <span className="min-w-0">
-                    <span className={`block ${h.bezTemy ? "text-tlmena" : "font-medium"}`}>{h.nazov}</span>
+                    <span className={`block ${h.bezTemy ? "text-tlmena" : "font-bold"}`}>{h.nazov}</span>
                     {h.ulohy > 0 && (
                       <span className="block text-sm text-tlmena">
-                        {h.ulohy} {sklon(h.ulohy, "úloha", "úlohy", "úloh")} v Trelle
+                        {h.ulohy} {sklon(h.ulohy, "úloha", "úlohy", "úloh")}
                       </span>
                     )}
                   </span>
                   <span className="truncate text-[0.94rem] text-tlmena">{h.poradcovia}</span>
-                  <span className={`text-right text-[0.94rem] tabular-nums ${h.zmeskany ? "text-varovanie" : ""}`}>
+                  <span className={`text-right text-[0.94rem] ${h.zmeskany ? "text-varovanie" : ""}`}>
                     {h.zmeskany ? "Nezdvihnutý" : h.dlzka}
                   </span>
-                  <IkonaVpravo width={16} height={16} className="text-slaba" />
+                  <IkonaVpravo width={16} height={16} className="text-petrol" />
                 </span>
               </Link>
             </li>

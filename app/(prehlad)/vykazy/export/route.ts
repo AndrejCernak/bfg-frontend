@@ -1,47 +1,44 @@
 import type { NextRequest } from "next/server";
 
+import { suborTabulky } from "@/lib/export";
 import { nacitajVykazy } from "@/lib/vykazy";
-
-// Výkaz za mesiac ako CSV pre Excel (slovenský Excel: oddeľovač „;“, desatinná čiarka, BOM kvôli diakritike).
 
 const DRUH = { uloha: "Úloha", email: "E-mail", hovor: "Hovor" } as const;
 
-const bunka = (s: string | number) => `"${String(s).replace(/"/g, '""')}"`;
-
+/** Výkaz za mesiac (rovnaké filtre ako na stránke) ako Excel alebo CSV. */
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
-  const v = await nacitajVykazy({
-    mesiac: q.get("mesiac") ?? undefined,
-    poradca: q.get("poradca") ?? undefined,
-    klient: q.get("klient") ?? undefined,
-  });
-
+  const v = await nacitajVykazy({ mesiac: q.get("mesiac") ?? undefined, poradca: q.get("poradca") ?? undefined, klient: q.get("klient") ?? undefined });
   const riadky = [...v.riadky]
     .sort((a, b) => a.poradie.localeCompare(b.poradie))
-    .map((r) => {
-      const [rok, mes, den] = r.datum.split("-");
-      return [
-        `${den}.${mes}.${rok}`,
-        r.poradca,
-        r.klient,
-        r.automaticky ? "Hovor (rátaný sám)" : r.typ ? DRUH[r.typ] : "Práca",
-        r.typ ? r.nazov : "",
-        r.automaticky ? "" : r.popis || (r.typ ? "" : r.nazov),
-        r.minuty,
-        (r.minuty / 60).toFixed(2).replace(".", ","),
-      ];
-    });
-
-  const csv = [["Dátum", "Poradca", "Klient", "Druh", "Na čom", "Čo sa robilo", "Minúty", "Hodiny"], ...riadky]
-    .map((r) => r.map(bunka).join(";"))
-    .join("\r\n");
-
-  const meno = v.poradca ? `-${v.poradca.normalize("NFD").replace(/[^\w-]+/g, "-")}` : "";
-  return new Response(`﻿${csv}\r\n`, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="vykazy-${v.mesiac.kluc}${meno}.csv"`,
-      "Cache-Control": "no-store",
+    .map((r) => ({
+      datum: r.datum,
+      poradca: r.poradca,
+      klient: r.klient,
+      druh: r.automaticky ? "Hovor (rátaný sám)" : r.typ ? DRUH[r.typ] : "Práca",
+      naCom: r.typ ? r.nazov : "",
+      popis: r.automaticky ? "" : r.popis || (r.typ ? "" : r.nazov),
+      minuty: r.minuty,
+      hodiny: Math.round((r.minuty / 60) * 100) / 100,
+    }));
+  const minuty = riadky.reduce((s, r) => s + r.minuty, 0);
+  return suborTabulky(
+    {
+      subor: `vykazy-${v.mesiac.kluc}${v.poradca ? `-${v.poradca}` : ""}`,
+      harok: v.mesiac.nazov,
+      stlpce: [
+        { kluc: "datum", nazov: "Dátum", typ: "datum", sirka: 12 },
+        { kluc: "poradca", nazov: "Poradca", typ: "text", sirka: 20 },
+        { kluc: "klient", nazov: "Klient", typ: "text" },
+        { kluc: "druh", nazov: "Druh", typ: "text", sirka: 18 },
+        { kluc: "naCom", nazov: "Na čom", typ: "text", sirka: 48 },
+        { kluc: "popis", nazov: "Čo sa robilo", typ: "text", sirka: 40 },
+        { kluc: "minuty", nazov: "Minúty", typ: "cislo", sirka: 10 },
+        { kluc: "hodiny", nazov: "Hodiny", typ: "cislo", sirka: 10 },
+      ],
+      riadky,
+      sucty: { minuty, hodiny: Math.round((minuty / 60) * 100) / 100 },
     },
-  });
+    q.get("format"),
+  );
 }

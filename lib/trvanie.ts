@@ -26,3 +26,7 @@ export function trvanie(minuty: number): string {
 export function minutyHovoru(sekundy: number): number {
   return sekundy > 0 ? Math.max(1, Math.round(sekundy / 60)) : 0;
 }
+
+/** Sekundy ako „2:01:58“ (do súborov a pre Claude). */
+export const hms = (s: number) =>
+  `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(Math.round(s % 60)).padStart(2, "0")}`;

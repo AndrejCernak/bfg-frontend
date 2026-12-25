@@ -1,22 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const plex = IBM_Plex_Sans({ variable: "--font-plex", subsets: ["latin", "latin-ext"], display: "swap" });
+// SK Modernist: jediné písmo značky Babylo, len Regular a Bold.
+const modernist = localFont({
+  variable: "--font-modernist",
+  display: "swap",
+  src: [
+    { path: "./fonts/Sk-Modernist-Regular.otf", weight: "400", style: "normal" },
+    { path: "./fonts/Sk-Modernist-Bold.otf", weight: "700", style: "normal" },
+  ],
+});
 
 export const metadata: Metadata = {
   title: { default: "Babylo", template: "%s · Babylo" },
-  description: "Hovory, e-maily, úlohy a správy s klientmi na jednom mieste.",
+  description: "Klienti, úlohy, hovory, e-maily a odpracovaný čas na jednom mieste.",
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#0b1a1d",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="sk" className={`${plex.variable} h-full antialiased`}>
+    <html lang="sk" className={`${modernist.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

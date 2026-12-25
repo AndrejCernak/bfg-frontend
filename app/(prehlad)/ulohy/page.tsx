@@ -1,40 +1,31 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { IkonaOdkaz } from "@/components/ikony";
-import { Hlavicka, Nacitavanie, tlacidlo } from "@/components/ui";
-import { ZoznamUloh } from "@/components/zoznam-uloh";
-import { zapisCasu } from "@/lib/vykazy";
+import { Nastenka } from "@/components/nastenka";
+import { NovaUlohaTlacidlo } from "@/components/okna";
+import { Hlavicka, Nacitavanie } from "@/components/ui";
+import type { StavUlohy } from "@/lib/ulohy";
 import { nacitajUlohy } from "@/lib/zoznamy";
 
 export const metadata: Metadata = { title: "Úlohy" };
 
-export default function UlohyStranka() {
+const STAVY: Record<string, StavUlohy> = { dokoncene: "Dokončená", zrusene: "Zrušená" };
+
+export default function UlohyStranka({ searchParams }: PageProps<"/ulohy">) {
   return (
-    <Suspense fallback={<Nacitavanie riadky={10} />}>
-      <Obsah />
+    <Suspense fallback={<Nacitavanie riadky={8} />}>
+      <Obsah searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Obsah() {
-  const [ulohy, zapis] = await Promise.all([nacitajUlohy(), zapisCasu()]);
-  const trello = process.env.TRELLO_NASTENKA_URL;
+async function Obsah({ searchParams }: { searchParams: PageProps<"/ulohy">["searchParams"] }) {
+  const stav = STAVY[String((await searchParams).stav ?? "")] ?? "Aktívna";
+  const ulohy = await nacitajUlohy({ stav });
   return (
     <>
-      <Hlavicka
-        nadpis="Úlohy"
-        popis="Úlohy, ktoré z hovorov a e-mailov vytvoril AI asistent v Trelle. Stav úlohy vidíte priamo v Trelle."
-        akcie={
-          trello && (
-            <a href={trello} target="_blank" rel="noreferrer" className={tlacidlo}>
-              Nástenka v Trelle
-              <IkonaOdkaz width={16} height={16} className="text-slaba" />
-            </a>
-          )
-        }
-      />
-      <ZoznamUloh ulohy={ulohy} zapis={zapis} />
+      <Hlavicka nadpis="Úlohy" popis="Pripravuje ich AI z e-mailov a hovorov, pridať ich môže každý komukoľvek." akcie={<NovaUlohaTlacidlo />} />
+      <Nastenka key={stav} ulohy={ulohy} stav={stav} />
     </>
   );
 }

@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
-import { type RiadokOsi, OsKlienta } from "@/components/os-klienta";
-import { Cisla, Hlavicka, Nacitavanie, Sekcia, Stitok } from "@/components/ui";
-import { dekoduj, hrefEmail, hrefHovor } from "@/lib/cesty";
+import { NovaUlohaTlacidlo, ZapisatCas } from "@/components/okna";
+import { OsKlienta, type RiadokOsi } from "@/components/os-klienta";
+import { Cisla, Hlavicka, Nacitavanie, OdkazDalej, Sekcia, Stitok, odkaz, tlacidlo } from "@/components/ui";
+import { dekoduj, hrefEmail, hrefHovor, hrefKlient } from "@/lib/cesty";
 import { sklon } from "@/lib/datum";
-import Link from "next/link";
-
 import { type KlientDetail, type Polozka, nacitajKlienta } from "@/lib/klient";
-import { zapisCasu } from "@/lib/vykazy";
-import { naUlohu } from "@/lib/zobrazenie";
 
 export async function generateMetadata({ params }: PageProps<"/klient/[id]">): Promise<Metadata> {
   const { id } = await params;
-  return { title: dekoduj(id) };
+  return { title: (await nacitajKlienta(dekoduj(id))).meno };
 }
 
 export default function KlientStranka({ params }: PageProps<"/klient/[id]">) {
@@ -26,92 +24,124 @@ export default function KlientStranka({ params }: PageProps<"/klient/[id]">) {
 
 const pocet = (n: number, a: string, b: string, c: string) => `${n} ${sklon(n, a, b, c)}`;
 
-function naRiadok(p: Polozka, klientId: string): RiadokOsi {
-  const spolu = { id: p.id, mesiac: p.mesiac, den: p.den, cas: p.cas };
+function naRiadok(p: Polozka, k: KlientDetail): RiadokOsi {
+  const spolu = { id: p.id, mesiac: p.mesiac, den: p.den, cas: p.cas, tlmeny: false, vpravo: "", varovanie: false, href: null };
+  const viacLudi = k.osoby.length > 1;
   switch (p.typ) {
-    case "hovor": {
-      const meta = [
-        p.ktoVolal && `volal ${p.ktoVolal.toLowerCase()}`,
-        p.poradcovia.join(", "),
-        p.ulohy.length > 0 && `${pocet(p.ulohy.length, "úloha", "úlohy", "úloh")} v Trelle`,
-      ].filter(Boolean);
+    case "hovor":
       return {
         ...spolu,
         typ: "hovor",
         nazov: p.nazov,
         tlmeny: p.bezTemy,
-        meta: meta.join(" · "),
+        meta: [
+          viacLudi && p.osoba,
+          p.ktoVolal && `volal ${p.ktoVolal.toLowerCase()}`,
+          p.poradcovia.join(", "),
+          p.ulohy.length > 0 && pocet(p.ulohy.length, "úloha", "úlohy", "úloh"),
+        ]
+          .filter(Boolean)
+          .join(" · "),
         vpravo: p.zmeskany ? "Nezdvihnutý" : p.dlzka,
         varovanie: p.zmeskany,
-        href: hrefHovor(klientId, p.id),
-        trello: null,
+        href: hrefHovor(k.id, p.id),
       };
-    }
     case "email":
       return {
         ...spolu,
         typ: "email",
         nazov: p.predmet,
-        tlmeny: false,
-        meta: [`od ${p.od}`, p.ulohy.length > 0 && `${pocet(p.ulohy.length, "úloha", "úlohy", "úloh")} v Trelle`]
-          .filter(Boolean)
-          .join(" · "),
-        vpravo: "",
-        varovanie: false,
-        href: hrefEmail(klientId, p.id),
-        trello: null,
+        meta: [`od ${p.od}`, p.ulohy.length > 0 && pocet(p.ulohy.length, "úloha", "úlohy", "úloh")].filter(Boolean).join(" · "),
+        href: hrefEmail(p.id),
       };
     case "uloha":
       return {
         ...spolu,
         typ: "uloha",
-        nazov: p.nazov,
-        tlmeny: false,
-        meta: [p.riesitel ? `rieši ${p.riesitel}` : "nepridelená", p.termin && `termín ${p.termin}`].filter(Boolean).join(" · "),
-        vpravo: "",
-        varovanie: false,
-        href: null,
-        trello: p.trello,
+        nazov: p.uloha.nazov,
+        tlmeny: p.uloha.stav === "Zrušená",
+        meta: [p.uloha.stav.toLowerCase(), p.uloha.riesitel ? `rieši ${p.uloha.riesitel}` : "na rozdelenie", p.uloha.terminText && `termín ${p.uloha.terminText}`]
+          .filter(Boolean)
+          .join(" · "),
+        vpravo: p.uloha.cas,
       };
     case "spravy":
       return {
         ...spolu,
         typ: "spravy",
         nazov: `${pocet(p.pocet, "správa", "správy", "správ")} v chate`,
-        tlmeny: false,
-        meta: [
-          p.odKlienta > 0 && `${p.odKlienta} od klienta`,
-          p.odPoradcov > 0 && `${p.odPoradcov} od poradcu`,
-          p.subory > 0 && pocet(p.subory, "súbor", "súbory", "súborov"),
-        ]
+        meta: [p.odKlienta > 0 && `${p.odKlienta} od klienta`, p.odPoradcov > 0 && `${p.odPoradcov} od poradcu`, p.subory > 0 && pocet(p.subory, "súbor", "súbory", "súborov")]
           .filter(Boolean)
           .join(", "),
-        vpravo: "",
-        varovanie: false,
-        href: null,
-        trello: null,
       };
   }
 }
 
+function OKlientovi({ k }: { k: KlientDetail }) {
+  const prazdne = !k.kontext && k.identifikatory.length === 0;
+  return (
+    <Sekcia
+      nadpis="O klientovi"
+      akcia={
+        <Link href={`${hrefKlient(k.id)}/upravit`} className={tlacidlo.male}>
+          Upraviť
+        </Link>
+      }
+    >
+      <div className="space-y-4 border-t border-linka pt-3.5">
+        {k.kontext && <p className="text-[0.94rem] whitespace-pre-line">{k.kontext}</p>}
+        {prazdne && <p className="text-[0.94rem] text-tlmena">Doplňte, kto klient je a z akých adries píše. E-maily sa potom zaradia samé.</p>}
+        {(k.identifikatory.length > 0 || k.osoby.length > 0) && (
+          <dl className="space-y-1.5 text-[0.94rem]">
+            {k.identifikatory.map((i) => (
+              <div key={`${i.typ}-${i.hodnota}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
+                <dt className="text-tlmena">{i.typ}</dt>
+                <dd className="break-words">{i.typ === "E-mail" ? <a href={`mailto:${i.hodnota}`} className={odkaz}>{i.hodnota}</a> : i.hodnota}</dd>
+              </div>
+            ))}
+            {k.osoby.map((o) => (
+              <div key={o.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
+                <dt className="text-tlmena">V appke</dt>
+                <dd className="break-words">
+                  {o.id}
+                  {o.email && (
+                    <a href={`mailto:${o.email}`} className={`block ${odkaz}`}>
+                      {o.email}
+                    </a>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </Sekcia>
+  );
+}
 
 function Poradcovia({ k }: { k: KlientDetail }) {
   return (
     <Sekcia nadpis="Poradcovia">
       {k.poradcovia.length === 0 ? (
-        <p className="border-t border-linka py-3 text-tlmena">Klient zatiaľ nemá prideleného poradcu.</p>
+        <p className="border-t border-linka py-3 text-[0.94rem] text-tlmena">S klientom zatiaľ nikto nepracoval.</p>
       ) : (
         <ul className="border-t border-linka">
           {k.poradcovia.map((p) => (
             <li key={p.meno} className="border-b border-linka py-3">
-              <p className="font-medium">{p.meno}</p>
-              <p className="mt-0.5 text-sm text-tlmena">
-                {pocet(p.hovory, "hovor", "hovory", "hovorov")}
-                {p.hovory > 0 && ` (${p.casNaHovoroch})`} · {pocet(p.spravy, "správa", "správy", "správ")}
-                {p.emaily > 0 && ` · ${pocet(p.emaily, "e-mail", "e-maily", "e-mailov")}`}
-                {p.zapisane && ` · práca ${p.zapisane}`}
+              <p className="flex items-baseline justify-between gap-3">
+                <span className="font-bold">{p.meno}</span>
+                {p.zapisane && <span className="text-sm whitespace-nowrap">práca {p.zapisane}</span>}
               </p>
-              <p className="text-sm text-slaba">{p.posledny ? `Naposledy ${p.posledny}` : "Zatiaľ bez kontaktu"}</p>
+              <p className="mt-0.5 text-sm text-tlmena">
+                {[
+                  p.hovory > 0 && `${pocet(p.hovory, "hovor", "hovory", "hovorov")} (${p.casNaHovoroch})`,
+                  p.spravy > 0 && pocet(p.spravy, "správa", "správy", "správ"),
+                  p.emaily > 0 && pocet(p.emaily, "e-mail", "e-maily", "e-mailov"),
+                  p.posledny && `naposledy ${p.posledny}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Zatiaľ bez kontaktu"}
+              </p>
             </li>
           ))}
         </ul>
@@ -122,59 +152,43 @@ function Poradcovia({ k }: { k: KlientDetail }) {
 
 async function Obsah({ params }: { params: PageProps<"/klient/[id]">["params"] }) {
   const { id } = await params;
-  const [k, zapis] = await Promise.all([nacitajKlienta(dekoduj(id)), zapisCasu()]);
+  const k = await nacitajKlienta(dekoduj(id));
   const s = k.suhrn;
+  const vykazy = `/vykazy?klient=${encodeURIComponent(k.id)}`;
 
   return (
     <>
       <Hlavicka
         drobky={[{ nazov: "Klienti", href: "/klienti" }, { nazov: k.meno }]}
         nadpis={k.meno}
-        stitok={k.znacka && <Stitok>{k.znacka}</Stitok>}
-        popis={
-          <p className="flex flex-col gap-x-2 sm:flex-row sm:flex-wrap">
-            {k.email ? (
-              <a href={`mailto:${k.email}`} className="text-znacka hover:underline hover:underline-offset-4">
-                {k.email}
-              </a>
-            ) : (
-              <span>Bez e-mailu</span>
-            )}
-            {s.prvyKontakt && (
-              <span>
-                <span className="hidden sm:inline">· </span>prvý kontakt {s.prvyKontakt}
-              </span>
-            )}
-          </p>
+        stitok={k.znacka && <Stitok druh="tlmeny">{k.znacka}</Stitok>}
+        popis={`Posledný kontakt: ${s.poslednyKontakt.toLowerCase()}${s.prvyKontakt ? `, prvý ${s.prvyKontakt}` : ""}`}
+        akcie={
+          <>
+            <ZapisatCas vzhlad="vedlajsie" ciel={{ klientId: k.id }} />
+            <NovaUlohaTlacidlo navrh={{ klientId: k.id }} />
+          </>
         }
       />
 
       <Cisla
         polozky={[
-          { nazov: "Posledný kontakt", hodnota: <span className="text-[1.15rem]">{s.poslednyKontakt}</span> },
+          { nazov: "Aktívne úlohy", hodnota: s.aktivne, pozn: `${s.ulohy} spolu` },
+          { nazov: "Odpracovaný čas", hodnota: s.odpracovane, pozn: s.zapisaneMin > 0 ? `z toho práca ${s.zapisane}` : s.hovory > 0 ? "zatiaľ len hovory" : undefined, href: vykazy },
           { nazov: "Hovory", hodnota: s.hovory, pozn: s.hovory > 0 ? `${s.casNaHovoroch} spolu` : undefined },
           { nazov: "E-maily", hodnota: s.emaily },
-          { nazov: "Úlohy v Trelle", hodnota: s.ulohy },
-          {
-            nazov: "Odpracovaný čas",
-            hodnota: s.odpracovane,
-            pozn: s.zapisaneMin > 0 ? `z toho práca ${s.zapisane}` : "zatiaľ len hovory",
-            href: `/vykazy?klient=${encodeURIComponent(k.id)}`,
-          },
           { nazov: "Správy v chate", hodnota: s.spravy, pozn: s.spravy > 0 ? `${s.spravyOdKlienta} od klienta` : undefined },
         ]}
       />
 
-      <div className="mt-10 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <OsKlienta riadky={k.polozky.map((p) => naRiadok(p, k.id))} ulohy={k.ulohy.map((u) => naUlohu(u, k.id))} zapis={zapis} />
-        <aside className="space-y-3">
-          <Poradcovia k={k} />
-          <Link
-            href={`/vykazy?klient=${encodeURIComponent(k.id)}`}
-            className="inline-flex items-center gap-1 text-[0.94rem] text-znacka hover:underline hover:underline-offset-4"
-          >
-            {zapis ? "Zapísať čas a výkazy klienta" : "Výkazy času klienta"}
-          </Link>
+      <div className="mt-10 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <OsKlienta riadky={k.polozky.map((p) => naRiadok(p, k))} ulohy={k.ulohy} />
+        <aside className="space-y-10">
+          <OKlientovi k={k} />
+          <div className="space-y-3">
+            <Poradcovia k={k} />
+            <OdkazDalej href={vykazy}>Výkazy času klienta</OdkazDalej>
+          </div>
         </aside>
       </div>
     </>

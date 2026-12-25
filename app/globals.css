@@ -1,51 +1,101 @@
 @import "tailwindcss";
 
-/* Striedme: biela plocha, jemne sivé menu, tmavomodrá ako jediná výrazná farba.
-   Druhy komunikácie rozlišuje len malá farebná bodka pri názve. */
+/* Značka Babylo: tyrkysová, petrolejová, antracit a mätová. Tmavé je menu a prihlásenie,
+   pracovná plocha je biela. Písmo SK Modernist má len dva rezy (400 a 700), bez kurzívy a podčiarknutia.
+   Červená nie je farba značky, používa sa len na chyby a zmeškané termíny. */
 @theme {
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-modernist), ui-sans-serif, system-ui, sans-serif;
 
-  --color-papier: #f6f6f4;
-  --color-karta: #ffffff;
-  --color-atrament: #1b1b19;
-  --color-tlmena: #5f5e58;
-  --color-slaba: #8c8a83;
-  --color-linka: #e8e7e3;
-  --color-linka-silna: #d5d3cc;
+  --color-tyrkys: #2de0db;
+  --color-petrol: #0493aa;
+  --color-antracit: #0b1a1d;
+  --color-antracit-2: #102a2f;
+  --color-antracit-3: #16363c;
+  --color-mata: #e8fbf9;
+  --color-mata-2: #d2f4f0;
+  --color-mata-3: #b6ece6;
+  --color-svetly: #eaf7f6; /* text na tmavom */
+  --color-sivy: #8fb4b5; /* tlmený text na tmavom */
 
-  --color-znacka: #1f3a5f;
-  --color-znacka-tmava: #162b47;
-  --color-znacka-jemna: #edf1f6;
-
-  --color-hovor: #2e6bb0;
-  --color-email: #b0690f;
-  --color-uloha: #2b7a52;
-  --color-spravy: #7656a8;
+  --color-atrament: #0b1a1d;
+  --color-tlmena: #5a6e70;
+  --color-linka: #d2f4f0;
+  --color-linka-silna: #b6ece6;
   --color-varovanie: #b42318;
+
+  --radius-karta: 18px;
+
+  --animate-okno: okno 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes okno {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
 }
 
 html {
   font-size: 106.25%; /* 17 px základ: pohodlné čítanie, ale stále prehľadné */
   -webkit-text-size-adjust: 100%;
+  /* Kde sa začína obsah pod hornou lištou. Next podľa toho vie, že po prechode na inú stránku má skočiť hore. */
+  scroll-padding-top: 8.2rem;
+  @media (width >= 64rem) {
+    scroll-padding-top: 2.4rem;
+  }
+}
+
+input,
+button,
+textarea {
+  font-kerning: inherit;
+  word-spacing: inherit;
+}
+
+/* Pod otvoreným oknom sa stránka neposúva. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 body {
-  background: var(--color-karta);
+  background: #fff;
   color: var(--color-atrament);
   font-family: var(--font-sans);
+  font-synthesis: none;
+  font-kerning: none; /* písmo má pri „ť“, „ď“ a „ľ“ kerning, ktorý zlepí slová („Zapísaťčas“) */
+  word-spacing: 0.07em;
   line-height: 1.55;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-znacka);
-  outline-offset: 2px;
-  border-radius: 4px;
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
+}
+
+/* Vo vrstve base, aby si polia s vlastným orámovaním mohli obrys vypnúť. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-petrol);
+    outline-offset: 2px;
+  }
 }
 
 ::selection {
-  background: var(--color-znacka-jemna);
+  background: var(--color-mata-3);
+}
+
+dialog::backdrop {
+  background: rgb(11 26 29 / 0.55);
 }
 
 input[type="search"]::-webkit-search-cancel-button {
   cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

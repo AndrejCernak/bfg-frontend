@@ -7,11 +7,10 @@ import { CasZaznamu, UlohyZoZdroja } from "@/components/ulohy-zo-zdroja";
 import { dekoduj, hrefKlient } from "@/lib/cesty";
 import { datumKratko } from "@/lib/datum";
 import { type PolozkaHovor, nacitajKlienta } from "@/lib/klient";
-import { zapisCasu } from "@/lib/vykazy";
 
 export async function generateMetadata({ params }: PageProps<"/klient/[id]/hovor/[hovor]">): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Hovor · ${dekoduj(id)}` };
+  return { title: `Hovor · ${(await nacitajKlienta(dekoduj(id))).meno}` };
 }
 
 export default function HovorStranka({ params }: PageProps<"/klient/[id]/hovor/[hovor]">) {
@@ -31,17 +30,17 @@ function Zhrnutie({ h }: { h: PolozkaHovor }) {
         : h.aiStav === "Chyba"
           ? "Zhrnutie tohto hovoru sa nepodarilo vytvoriť."
           : "K tomuto hovoru nie je zhrnutie. AI zapisovateľ pri ňom nebol zapnutý.";
-    return <p className="rounded-lg border border-linka bg-papier px-5 py-4 text-tlmena">{sprava}</p>;
+    return <p className="rounded-karta bg-mata px-5 py-4 text-tlmena">{sprava}</p>;
   }
   return (
     <div className="max-w-[68ch] space-y-5 text-[1.03rem] leading-relaxed">
       {h.odseky.map((o, i) => (
         <div key={i}>
-          {o.nadpis && <h3 className="mb-1.5 font-semibold">{o.nadpis}</h3>}
+          {o.nadpis && <h3 className="mb-1.5 font-bold">{o.nadpis}</h3>}
           {o.zoznam ? (
             <ul className="space-y-1.5">
               {o.riadky.map((r, j) => (
-                <li key={j} className="relative pl-5 before:absolute before:top-[0.7em] before:left-1 before:size-1.5 before:rounded-full before:bg-linka-silna">
+                <li key={j} className="relative pl-5 before:absolute before:top-[0.7em] before:left-1 before:size-1.5 before:rounded-[2px] before:bg-tyrkys">
                   {r}
                 </li>
               ))}
@@ -57,10 +56,14 @@ function Zhrnutie({ h }: { h: PolozkaHovor }) {
 
 async function Obsah({ params }: { params: PageProps<"/klient/[id]/hovor/[hovor]">["params"] }) {
   const { id, hovor } = await params;
-  const [k, zapis] = await Promise.all([nacitajKlienta(dekoduj(id)), zapisCasu()]);
+  const k = await nacitajKlienta(dekoduj(id));
   const h = k.hovory.find((x) => x.id === dekoduj(hovor));
   if (!h) notFound();
 
+  const zdroj = { typ: "hovor", id: h.id, nazov: h.nazov, klientId: k.id, klient: k.meno } as const;
+  const zapisy = k.vykazy
+    .filter((v) => v.hovor === h.id)
+    .map((v) => ({ id: v.id, poradca: v.poradca, datum: datumKratko(v.datum), trvanie: v.trvanie, popis: v.popis }));
   const ucastnici = h.konferencia ? h.ucastnici : [];
   return (
     <>
@@ -82,27 +85,19 @@ async function Obsah({ params }: { params: PageProps<"/klient/[id]/hovor/[hovor]
             nazov: h.konferencia ? "Účastníci" : h.poradcovia.length > 1 ? "Poradcovia" : "Poradca",
             hodnota: <span className="text-[1.15rem]">{(ucastnici.length ? ucastnici : h.poradcovia).join(", ") || "–"}</span>,
           },
-          { nazov: "Úlohy v Trelle", hodnota: h.ulohy.length },
+          { nazov: "Úlohy z hovoru", hodnota: h.ulohy.length },
         ]}
       />
 
       <div className="mt-10 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section>
-          <h2 className="text-[1.05rem] font-semibold">Zhrnutie hovoru</h2>
-          <p className="mt-0.5 mb-5 text-sm text-slaba">Pripravil AI zapisovateľ priamo z hovoru.</p>
+          <h2 className="text-[1.15rem] font-bold tracking-[-0.015em]">Zhrnutie hovoru</h2>
+          <p className="mt-0.5 mb-5 text-sm text-tlmena">Pripravil AI zapisovateľ priamo z hovoru.</p>
           <Zhrnutie h={h} />
         </section>
         <aside className="space-y-10">
-          <UlohyZoZdroja ulohy={h.ulohy} zdroj="hovoru" klientId={k.id} zapis={zapis} />
-          <CasZaznamu
-            k={k}
-            typ="hovor"
-            id={h.id}
-            ulohy={h.ulohy}
-            sekundyHovoru={h.sekundy}
-            zapis={zapis}
-            navrh={h.poradcovia.length === 1 ? h.poradcovia[0] : null}
-          />
+          <UlohyZoZdroja ulohy={h.ulohy} zdroj={zdroj} />
+          <CasZaznamu zdroj={zdroj} zapisy={zapisy} ulohy={h.ulohy} sekundyHovoru={h.sekundy} />
         </aside>
       </div>
     </>

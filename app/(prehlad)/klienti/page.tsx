@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
-import { Hlavicka, Nacitavanie } from "@/components/ui";
+import { IkonaPlus } from "@/components/ikony";
+import { Hlavicka, Nacitavanie, tlacidlo } from "@/components/ui";
 import { ZoznamKlientov } from "@/components/zoznam-klientov";
-import { sklon } from "@/lib/datum";
 import { nacitajPrehlad } from "@/lib/klient";
 
 export const metadata: Metadata = { title: "Klienti" };
@@ -18,12 +19,17 @@ export default function KlientiStranka() {
 
 async function Obsah() {
   const p = await nacitajPrehlad();
-  const n = p.klienti.length;
   return (
     <>
       <Hlavicka
         nadpis="Klienti"
-        popis={`${n} ${sklon(n, "klient", "klienti", "klientov")}. Kliknutím na klienta uvidíte všetku komunikáciu s ním.`}
+        popis="Firmy, úrady a ľudia, s ktorými pracujeme. Každý môže mať viac e-mailov, celú doménu aj IČO."
+        akcie={
+          <Link href="/klienti/novy" className={tlacidlo.hlavne}>
+            <IkonaPlus width={18} height={18} />
+            Pridať klienta
+          </Link>
+        }
       />
       <ZoznamKlientov klienti={p.klienti} />
     </>

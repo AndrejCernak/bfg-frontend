@@ -3,55 +3,18 @@ import "server-only";
 import { io } from "next/cache";
 
 import { hrefEmail, hrefHovor } from "./cesty";
-import { cas, datumKratko, denStlpec, dlzka, teraz } from "./datum";
-import { frappeGet } from "./frappe";
-import { castiUlohy, htmlNaText, nazovHovoru } from "./klient";
+import { cas, datumACas, denStlpec, dlzka, teraz } from "./datum";
+import { nacitaj } from "./frappe";
+import { type RawEmail, type RawHovor, htmlNaText, nazovHovoru } from "./klient";
 import { prvaVeta } from "./text";
-import { trvanie } from "./trvanie";
+import { type RawUloha, type StavUlohy, type Uloha, type ZapisNaZazname, naUlohu, naZapisy } from "./ulohy";
 
-// Zoznamy naprieč všetkými klientmi (server skript prehlad_zoznam).
-
-type Raw<T> = { typ: string; polozky: T[] };
-
-type RawHovor = {
-  id: string;
-  klient: string;
-  datum: string | null;
-  trvanie_s: number;
-  kto_volal: string;
-  konferencia: boolean;
-  poradcovia: string[];
-  ai_stav: string;
-  tema: string;
-  ulohy: number;
-};
-
-type RawEmail = {
-  id: string;
-  klient: string;
-  datum: string | null;
-  predmet: string;
-  odosielatel: string;
-  obsah: string;
-  ulohy: number;
-};
-
-type RawUloha = {
-  id: string;
-  klient: string;
-  datum: string | null;
-  predmet: string;
-  obsah: string;
-  trello: string;
-  zdroj: { typ: "hovor" | "email"; id: string; predmet: string; datum: string | null } | null;
-  cas_min?: number;
-};
+// Zoznamy naprieč všetkými klientmi (server skripty web_zoznam, web_email, web_ulohy).
 
 export type HovorRiadok = {
   id: string;
   href: string;
   klient: string;
-  datum: string;
   den: string;
   cas: string;
   nazov: string;
@@ -66,7 +29,8 @@ export type EmailRiadok = {
   id: string;
   href: string;
   klient: string;
-  datum: string;
+  od: string;
+  navrh: string;
   den: string;
   cas: string;
   predmet: string;
@@ -74,53 +38,42 @@ export type EmailRiadok = {
   ulohy: number;
 };
 
-export type UlohaRiadok = {
-  id: string;
-  klient: string;
-  klientId: string;
-  zapisane: string | null;
-  klientHref: string;
-  datum: string;
-  den: string;
-  nazov: string;
-  riesitel: string | null;
-  termin: string | null;
-  trello: string | null;
-  zdroj: { popis: string; href: string } | null;
-};
-
 export async function nacitajHovory(): Promise<HovorRiadok[]> {
-  const raw = await frappeGet<Raw<RawHovor>>("prehlad_zoznam", { typ: "hovory" });
+  const raw = await nacitaj<{ polozky: (RawHovor & { klient_nazov: string; ulohy: number })[] }>("web_zoznam", { typ: "hovory" });
   await io();
   const dnes = teraz();
   return raw.polozky
     .filter((h) => h.datum)
     .map((h) => ({
       id: h.id,
-      href: hrefHovor(h.klient, h.id),
-      klient: h.klient,
-      datum: h.datum!,
+      href: hrefHovor(h.firma, h.id),
+      klient: h.klient_nazov,
       den: denStlpec(h.datum, dnes),
       cas: cas(h.datum),
-      ...nazovHovoru(h.tema || null, h.trvanie_s, h.ai_stav),
-      dlzka: h.trvanie_s > 0 ? dlzka(h.trvanie_s) : "",
-      zmeskany: h.trvanie_s <= 0,
+      ...nazovHovoru(h.tema || null, h.sekundy, h.ai_stav),
+      dlzka: h.sekundy > 0 ? dlzka(h.sekundy) : "",
+      zmeskany: h.sekundy <= 0,
       poradcovia: h.poradcovia.join(", "),
       ulohy: h.ulohy,
     }));
 }
 
-export async function nacitajEmaily(): Promise<EmailRiadok[]> {
-  const raw = await frappeGet<Raw<RawEmail>>("prehlad_zoznam", { typ: "emaily" });
+export type StavEmailov = "zaradene" | "nezaradene" | "skryte";
+
+type RawEmailZoznam = RawEmail & { klient_nazov: string; navrh_nazov: string; ulohy: number };
+
+export async function nacitajEmaily(stav: StavEmailov): Promise<EmailRiadok[]> {
+  const raw = await nacitaj<{ polozky: RawEmailZoznam[] }>("web_zoznam", { typ: "emaily", stav });
   await io();
   const dnes = teraz();
   return raw.polozky
     .filter((e) => e.datum)
     .map((e) => ({
       id: e.id,
-      href: hrefEmail(e.klient, e.id),
-      klient: e.klient,
-      datum: e.datum!,
+      href: hrefEmail(e.id),
+      klient: e.klient_nazov,
+      od: e.odosielatel,
+      navrh: e.navrh_nazov,
       den: denStlpec(e.datum, dnes),
       cas: cas(e.datum),
       predmet: e.predmet || "(bez predmetu)",
@@ -129,34 +82,59 @@ export async function nacitajEmaily(): Promise<EmailRiadok[]> {
     }));
 }
 
-export async function nacitajUlohy(): Promise<UlohaRiadok[]> {
-  const raw = await frappeGet<Raw<RawUloha>>("prehlad_zoznam", { typ: "ulohy" });
+export type EmailDetail = {
+  id: string;
+  predmet: string;
+  od: string;
+  datum: string;
+  text: string;
+  klientId: string;
+  klient: string;
+  /** Ako sa zaradil (podľa domény, ručne…). */
+  sposob: string;
+  stav: "zaradeny" | "nezaradeny" | "skryty";
+  navrhId: string;
+  navrh: string;
+  zapamatatAdresu: boolean;
+  zapamatatDomenu: string;
+  ulohy: Uloha[];
+  zapisy: ZapisNaZazname[];
+};
+
+type RawEmailDetail = Omit<RawEmailZoznam, "ulohy"> & {
+  adresa: string;
+  zapamatat_adresu: boolean;
+  zapamatat_domenu: string;
+  ulohy: RawUloha[];
+  zapisy: RawUloha["zapisy"];
+};
+
+export async function nacitajEmail(id: string): Promise<EmailDetail> {
+  const e = await nacitaj<RawEmailDetail>("web_email", { akcia: "detail", id });
   await io();
   const dnes = teraz();
-  return raw.polozky
-    .filter((u) => u.datum)
-    .map((u) => {
-      const c = castiUlohy(u.predmet, u.obsah);
-      const z = u.zdroj;
-      return {
-        id: u.id,
-        klient: u.klient,
-        klientId: u.klient,
-        zapisane: u.cas_min ? trvanie(u.cas_min) : null,
-        klientHref: `/klient/${encodeURIComponent(u.klient)}`,
-        datum: u.datum!,
-        den: denStlpec(u.datum, dnes),
-        nazov: c.nazov,
-        riesitel: c.riesitel,
-        termin: c.termin,
-        trello: u.trello || c.trello,
-        zdroj: z
-          ? z.typ === "hovor"
-            ? { popis: `hovoru ${datumKratko(z.datum)}`, href: hrefHovor(u.klient, z.id) }
-            : { popis: `e-mailu „${z.predmet}“`, href: hrefEmail(u.klient, z.id) }
-          : c.zdrojTyp
-            ? { popis: c.zdrojTyp === "hovor" ? "hovoru" : `e-mailu „${c.zdrojPredmet}“`, href: `/klient/${encodeURIComponent(u.klient)}` }
-            : null,
-      };
-    });
+  return {
+    id: e.id,
+    predmet: e.predmet || "(bez predmetu)",
+    od: e.odosielatel,
+    datum: datumACas(e.datum),
+    text: htmlNaText(e.obsah),
+    klientId: e.firma ?? "",
+    klient: e.klient_nazov,
+    sposob: e.sposob,
+    stav: e.firma ? "zaradeny" : e.stav === "Skrytý" ? "skryty" : "nezaradeny",
+    navrhId: e.navrh,
+    navrh: e.navrh_nazov,
+    zapamatatAdresu: e.zapamatat_adresu,
+    zapamatatDomenu: e.zapamatat_domenu,
+    ulohy: e.ulohy.map((u) => naUlohu(u, dnes)).reverse(),
+    zapisy: naZapisy(e.zapisy),
+  };
+}
+
+export async function nacitajUlohy(filter: { stav?: StavUlohy; riesitel?: string } = {}): Promise<Uloha[]> {
+  const raw = await nacitaj<{ ulohy: RawUloha[] }>("web_ulohy", { akcia: "zoznam", ...filter });
+  await io();
+  const dnes = teraz();
+  return raw.ulohy.map((u) => naUlohu(u, dnes));
 }

@@ -1,72 +1,65 @@
 import "server-only";
 
 import { io } from "next/cache";
+import { cache } from "react";
 
 import { hrefEmail, hrefHovor, hrefKlient } from "./cesty";
-import { cas, datumACas, datumKratko, denStlpec, dlzka, kedy, mesiac, naDate, sklon, teraz } from "./datum";
-import { frappeGet } from "./frappe";
+import { cas, datumACas, datumKratko, denStlpec, dlzka, kedy, mesiac, teraz } from "./datum";
+import { nacitaj } from "./frappe";
 import { prvaVeta } from "./text";
 import { trvanie } from "./trvanie";
+import { type RawUloha, type Uloha, naUlohu } from "./ulohy";
 
-// ---------- Údaje z Frappe (server skript prehlad_klient) ----------
+// Klient = firma (doctype Firma). Patria k nej ľudia z mobilnej appky, e-mailové adresy, domény, IČO a kontext.
 
-type RawHovor = {
+// ---------- Údaje z Frappe (server skript web_klient) ----------
+
+export type RawHovor = {
   id: string;
-  klient: string;
-  poradca: string;
-  poradca2: string;
-  trvanie_s: number;
+  firma: string;
+  firmy: string[];
+  osoba: string;
+  poradcovia: string[];
+  sekundy: number;
   kto_volal: string;
   konferencia: boolean;
   ai_stav: string;
+  tema: string;
   zhrnutie: string;
-  zaciatok: string | null;
-  koniec: string | null;
+  datum: string | null;
   ucastnici: { meno: string; email: string }[];
 };
 
-type RawKomunikacia = {
+export type RawEmail = {
   id: string;
-  medium: string;
+  firma: string | null;
   predmet: string;
   obsah: string;
   datum: string | null;
   odosielatel: string;
-  smer: string;
-  odkaz_doctype: string;
-  odkaz_id: string;
-  odpoved_na: string;
+  stav: string;
+  sposob: string;
+  navrh: string;
   poradcovia: string[];
 };
 
-type RawSprava = {
-  datum: string | null;
-  od: string;
-  komu: string;
-  typ: string;
-  poradca: string;
-  poradca2: string;
-  skupina: string;
-};
-
 type RawDetail = {
-  klient: { id: string; meno: string; email: string; znacka: string; zalozeny: string | null; poradcovia: string[] };
-  poradcovia: Record<string, { meno: string; email: string }>;
+  klient: {
+    id: string;
+    meno: string;
+    znacka: string;
+    kontext: string;
+    zalozeny: string | null;
+    osoby: { id: string; email: string }[];
+    poradcovia: string[];
+    identifikatory: { typ: string; hodnota: string }[];
+  };
+  poradcovia: Record<string, string>;
   hovory: RawHovor[];
-  komunikacia: RawKomunikacia[];
-  spravy: RawSprava[];
-  vykazy?: RawVykaz[];
-};
-
-type RawVykaz = {
-  id: string;
-  poradca: string;
-  datum: string;
-  minuty: number;
-  uloha: string;
-  email: string;
-  hovor: string;
-  popis: string;
+  emaily: RawEmail[];
+  ulohy: RawUloha[];
+  spravy: { datum: string | null; od_klienta: boolean; typ: string; poradca: string; poradca2: string }[];
+  vykazy: { id: string; poradca: string; datum: string; minuty: number; uloha: string; email: string; hovor: string; popis: string }[];
 };
 
 // ---------- Tvar pre obrazovku (všetko už naformátované, dá sa poslať do prehliadača) ----------
@@ -74,19 +67,6 @@ type RawVykaz = {
 export type Odsek = { nadpis: string | null; riadky: string[]; zoznam: boolean };
 
 type Zaklad = { id: string; datum: string; den: string; cas: string; mesiac: string };
-
-export type Uloha = {
-  id: string;
-  datum: string;
-  kedy: string;
-  nazov: string;
-  riesitel: string | null;
-  termin: string | null;
-  trello: string | null;
-  zdroj: { typ: "hovor" | "email"; id: string; popis: string } | null;
-  /** Zapísaný čas na úlohe (minúty). */
-  minuty: number;
-};
 
 /** Zápis času na klientovi (z výkazov poradcov). */
 export type ZapisKlienta = {
@@ -108,13 +88,13 @@ export type PolozkaHovor = Zaklad & {
   typ: "hovor";
   nazov: string;
   bezTemy: boolean;
-  uryvok: string;
   datumDlho: string;
   odseky: Odsek[];
   dlzka: string;
   sekundy: number;
   zmeskany: boolean;
   ktoVolal: string;
+  osoba: string;
   poradcovia: string[];
   ucastnici: string[];
   konferencia: boolean;
@@ -122,19 +102,9 @@ export type PolozkaHovor = Zaklad & {
   ulohy: Uloha[];
 };
 
-export type PolozkaEmail = Zaklad & {
-  typ: "email";
-  predmet: string;
-  od: string;
-  odEmail: string;
-  datumDlho: string;
-  text: string;
-  uryvok: string;
-  poradcovia: string[];
-  ulohy: Uloha[];
-};
+export type PolozkaEmail = Zaklad & { typ: "email"; predmet: string; od: string; uryvok: string; ulohy: Uloha[] };
 
-export type PolozkaUloha = Uloha & Zaklad & { typ: "uloha" };
+export type PolozkaUloha = Zaklad & { typ: "uloha"; uloha: Uloha };
 
 export type PolozkaSpravy = Zaklad & {
   typ: "spravy";
@@ -160,15 +130,16 @@ export type PoradcaSuhrn = {
 export type KlientDetail = {
   id: string;
   meno: string;
-  email: string;
   znacka: string;
+  kontext: string;
+  osoby: { id: string; email: string }[];
+  identifikatory: { typ: string; hodnota: string }[];
   suhrn: {
     hovory: number;
-    zmeskane: number;
     casNaHovoroch: string;
-    priemerHovoru: string;
     emaily: number;
     ulohy: number;
+    aktivne: number;
     spravy: number;
     spravyOdKlienta: number;
     poslednyKontakt: string;
@@ -177,14 +148,11 @@ export type KlientDetail = {
     zapisaneMin: number;
     odpracovane: string;
   };
-  zalozeny: string;
   poradcovia: PoradcaSuhrn[];
   polozky: Polozka[];
   hovory: PolozkaHovor[];
-  emaily: PolozkaEmail[];
   ulohy: Uloha[];
   vykazy: ZapisKlienta[];
-  pocty: { hovor: number; email: number; uloha: number; spravy: number };
 };
 
 // ---------- Pomocné ----------
@@ -236,40 +204,6 @@ function rozdelZhrnutie(text: string): { tema: string | null; odseky: Odsek[] } 
   return { tema, odseky };
 }
 
-/** Úloha z Trella zapísaná na os klienta: názov, riešiteľ, termín, odkaz na kartu, zdroj. */
-export function castiUlohy(predmet: string, obsah: string) {
-  const trello = /href="(https:\/\/trello\.com\/[^"]+)"/.exec(obsah)?.[1] ?? null;
-  let riesitel: string | null = null;
-  let termin: string | null = null;
-  let zdrojTyp: string | null = null;
-  let zdrojPredmet: string | null = null;
-  for (const riadok of htmlNaText(obsah).split("\n")) {
-    const [kluc, ...zvysok] = riadok.split(":");
-    const hodnota = zvysok.join(":").trim();
-    if (/^Rie[šs]ite[ľl]$/i.test(kluc.trim())) riesitel = hodnota;
-    else if (/^Term[íi]n$/i.test(kluc.trim())) termin = hodnota;
-    else if (/^Zdroj$/i.test(kluc.trim())) {
-      const m = /^(hovor|e-mail)\s+„(.*)“$/.exec(hodnota);
-      if (m) {
-        zdrojTyp = m[1] === "hovor" ? "hovor" : "email";
-        zdrojPredmet = m[2];
-      }
-    }
-  }
-  return {
-    nazov: predmet.replace(/^Úloha:\s*/, ""),
-    riesitel: riesitel && !/^na rozdelenie$/i.test(riesitel) ? riesitel : null,
-    termin: termin && naDate(termin) ? datumKratko(termin) : null,
-    trello,
-    zdrojTyp,
-    zdrojPredmet,
-  };
-}
-
-function rozdelUlohu(k: RawKomunikacia, dnes: Date): Uloha & { zdrojTyp: string | null; zdrojPredmet: string | null } {
-  return { id: k.id, datum: k.datum ?? "", kedy: kedy(k.datum, dnes), zdroj: null, minuty: 0, ...castiUlohy(k.predmet, k.obsah) };
-}
-
 /** Názov hovoru do zoznamu: téma zo zhrnutia, inak čo sa s hovorom stalo. */
 export function nazovHovoru(tema: string | null, trvanie_s: number, aiStav: string): { nazov: string; bezTemy: boolean } {
   if (tema) return { nazov: tema, bezTemy: false };
@@ -288,302 +222,217 @@ const zaklad = (id: string, datum: string, dnes: Date): Zaklad => ({
 
 // ---------- Načítanie a úprava detailu klienta ----------
 
-export async function nacitajKlienta(id: string): Promise<KlientDetail> {
-  const raw = await frappeGet<RawDetail>("prehlad_klient", { klient: id });
+export const nacitajKlienta = cache(async (id: string): Promise<KlientDetail> => {
+  const raw = await nacitaj<RawDetail>("web_klient", { klient: id });
   await io(); // „dnes“ sa ráta pri každej návšteve, nie raz pri zostavení
   const dnes = teraz();
-  const klientEmail = raw.klient.email.toLowerCase();
-  const menoPoradcu = (p: string) => raw.poradcovia[p]?.meno ?? p;
-  const poradcaPodlaEmailu = new Map(
-    Object.entries(raw.poradcovia)
-      .filter(([, p]) => p.email)
-      .map(([id, p]) => [p.email, id] as const),
-  );
+  const menoPoradcu = (p: string) => raw.poradcovia[p] ?? p;
+  const osobaPodlaEmailu = new Map(raw.klient.osoby.filter((o) => o.email).map((o) => [o.email.toLowerCase(), o.id] as const));
 
   // Štatistika po poradcoch
-  const statPoradcu = new Map<string, { hovory: number; cas: number; spravy: number; emaily: number; zapisane: number; posledny: string }>();
-  const zapisPoradcu = (id: string, datum: string | null, co: "hovory" | "spravy" | "emaily", cas = 0) => {
-    if (!id) return;
-    const s = statPoradcu.get(id) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, zapisane: 0, posledny: "" };
+  const prazdna = () => ({ hovory: 0, cas: 0, spravy: 0, emaily: 0, zapisane: 0, posledny: "" });
+  const statPoradcu = new Map<string, ReturnType<typeof prazdna>>();
+  const poradca = (pid: string) => {
+    const s = statPoradcu.get(pid) ?? prazdna();
+    statPoradcu.set(pid, s);
+    return s;
+  };
+  const zapisPoradcu = (pid: string, datum: string | null, co: "hovory" | "spravy" | "emaily", sekundy = 0) => {
+    if (!pid) return;
+    const s = poradca(pid);
     s[co] += 1;
-    s.cas += cas;
+    s.cas += sekundy;
     if (datum && datum > s.posledny) s.posledny = datum;
-    statPoradcu.set(id, s);
   };
 
-  // Hovory
-  const hovory = new Map<string, PolozkaHovor>();
-  for (const h of raw.hovory) {
-    if (!h.zaciatok) continue;
-    const poradcovia = [h.poradca, h.poradca2, ...h.ucastnici.map((u) => poradcaPodlaEmailu.get(u.email) ?? "")]
-      .filter((p, i, a) => p && a.indexOf(p) === i);
-    const { tema, odseky } = h.ai_stav === "Hotové" && h.zhrnutie ? rozdelZhrnutie(h.zhrnutie) : { tema: null, odseky: [] };
-    const prvyOdsek = odseky.find((o) => !o.nadpis && !o.zoznam);
-    hovory.set(h.id, {
-      typ: "hovor",
-      ...zaklad(h.id, h.zaciatok, dnes),
-      ...nazovHovoru(tema, h.trvanie_s, h.ai_stav),
-      uryvok: prvyOdsek ? prvaVeta(prvyOdsek.riadky.join(" ")) : "",
-      datumDlho: datumACas(h.zaciatok),
-      odseky,
-      dlzka: dlzka(h.trvanie_s),
-      sekundy: h.trvanie_s,
-      zmeskany: h.trvanie_s <= 0,
-      ktoVolal: h.kto_volal === "Klient" ? "Klient" : h.kto_volal === "Poradca" ? "Poradca" : "",
-      poradcovia: poradcovia.map(menoPoradcu),
-      ucastnici: h.ucastnici.map((u) => u.meno || u.email).filter(Boolean),
-      konferencia: h.konferencia,
-      aiStav: h.ai_stav,
-      ulohy: [],
+  const ulohy = raw.ulohy.map((u) => naUlohu(u, dnes));
+  const ulohyZ = (typ: "hovor" | "email", zdroj: string) =>
+    ulohy.filter((_, i) => raw.ulohy[i].zdroj?.typ === typ && raw.ulohy[i].zdroj?.id === zdroj).reverse();
+
+  const hovory: PolozkaHovor[] = raw.hovory
+    .filter((h) => h.datum)
+    .map((h) => {
+      const { tema, odseky } = h.ai_stav === "Hotové" && h.zhrnutie ? rozdelZhrnutie(h.zhrnutie) : { tema: null, odseky: [] };
+      for (const p of h.poradcovia) zapisPoradcu(p, h.datum, "hovory", h.sekundy);
+      return {
+        typ: "hovor",
+        ...zaklad(h.id, h.datum!, dnes),
+        ...nazovHovoru(tema, h.sekundy, h.ai_stav),
+        datumDlho: datumACas(h.datum),
+        odseky,
+        dlzka: dlzka(h.sekundy),
+        sekundy: h.sekundy,
+        zmeskany: h.sekundy <= 0,
+        ktoVolal: h.kto_volal === "Klient" ? "Klient" : h.kto_volal === "Poradca" ? "Poradca" : "",
+        osoba: h.osoba,
+        poradcovia: h.poradcovia.map(menoPoradcu),
+        ucastnici: h.ucastnici.map((u) => u.meno || u.email).filter(Boolean),
+        konferencia: h.konferencia,
+        aiStav: h.ai_stav,
+        ulohy: ulohyZ("hovor", h.id),
+      };
     });
-    for (const p of poradcovia) zapisPoradcu(p, h.zaciatok, "hovory", h.trvanie_s);
-  }
 
-  // Záznamy z časovej osi: zhrnutia hovorov (Phone), e-maily, úlohy
-  const hovorPodlaZaznamu = new Map<string, string>();
-  const telefonne: RawKomunikacia[] = [];
-  const emaily = new Map<string, PolozkaEmail>();
-  const emailyRaw: RawKomunikacia[] = [];
-  const ulohyRaw: RawKomunikacia[] = [];
-  for (const k of raw.komunikacia) {
-    if (!k.datum) continue;
-    if (k.medium === "Phone") {
-      telefonne.push(k);
-      if (k.odkaz_doctype === "Dennik hovorov" && hovory.has(k.odkaz_id)) hovorPodlaZaznamu.set(k.id, k.odkaz_id);
-    } else if (k.medium === "Email") {
-      emailyRaw.push(k);
-      const text = htmlNaText(k.obsah);
-      emaily.set(k.id, {
+  const emaily: PolozkaEmail[] = raw.emaily
+    .filter((e) => e.datum)
+    .map((e) => {
+      for (const p of e.poradcovia) zapisPoradcu(p, e.datum, "emaily");
+      return {
         typ: "email",
-        ...zaklad(k.id, k.datum, dnes),
-        predmet: k.predmet || "(bez predmetu)",
-        od: !k.odosielatel || k.odosielatel.toLowerCase() === klientEmail ? raw.klient.meno : k.odosielatel,
-        odEmail: k.odosielatel,
-        datumDlho: datumACas(k.datum),
-        text,
-        uryvok: prvaVeta(text),
-        poradcovia: k.poradcovia.map(menoPoradcu),
-        ulohy: [],
-      });
-      for (const p of k.poradcovia) zapisPoradcu(p, k.datum, "emaily");
-    } else if (k.medium === "Other" && k.predmet.startsWith("Úloha:")) {
-      ulohyRaw.push(k);
-    }
-  }
+        ...zaklad(e.id, e.datum!, dnes),
+        predmet: e.predmet || "(bez predmetu)",
+        od: osobaPodlaEmailu.get(e.odosielatel.toLowerCase()) ?? e.odosielatel,
+        uryvok: prvaVeta(htmlNaText(e.obsah)),
+        ulohy: ulohyZ("email", e.id),
+      };
+    });
 
-  // Úlohy: priradiť k hovoru alebo mailu, z ktorého vznikli
-  const ulohy: Uloha[] = [];
-  const samostatne: PolozkaUloha[] = [];
-  for (const k of ulohyRaw) {
-    const { zdrojTyp, zdrojPredmet, ...u } = rozdelUlohu(k, dnes);
-    let hovorId: string | undefined;
-    let emailId: string | undefined;
-    if (k.odpoved_na) {
-      hovorId = hovorPodlaZaznamu.get(k.odpoved_na);
-      if (!hovorId && emaily.has(k.odpoved_na)) emailId = k.odpoved_na;
-    }
-    if (!hovorId && !emailId && zdrojPredmet) {
-      // staršie úlohy bez prepojenia: najbližší skorší hovor/mail s rovnakým predmetom
-      const kandidati = (zdrojTyp === "hovor" ? telefonne : emailyRaw)
-        .filter((z) => z.predmet === zdrojPredmet && (z.datum ?? "") <= u.datum)
-        .sort((a, b) => (b.datum ?? "").localeCompare(a.datum ?? ""));
-      const z = kandidati[0];
-      if (z) {
-        if (zdrojTyp === "hovor") hovorId = hovorPodlaZaznamu.get(z.id);
-        else emailId = z.id;
-      }
-    }
-    const hovor = hovorId ? hovory.get(hovorId) : undefined;
-    const email = emailId ? emaily.get(emailId) : undefined;
-    if (hovor) {
-      u.zdroj = { typ: "hovor", id: hovor.id, popis: `hovoru ${datumKratko(hovor.datum)}` };
-      hovor.ulohy.push(u);
-    } else if (email) {
-      u.zdroj = { typ: "email", id: email.id, popis: `e-mailu „${email.predmet}“` };
-      email.ulohy.push(u);
-    } else {
-      samostatne.push({ ...u, ...zaklad(u.id, u.datum, dnes), typ: "uloha" });
-    }
-    ulohy.push(u);
-  }
+  // Úlohy bez zdroja (vytvorené ručne) majú na osi vlastný riadok, ostatné sú pri hovore či maili.
+  const samostatne: PolozkaUloha[] = ulohy
+    .filter((u) => !u.zdroj && u.datum)
+    .map((u) => ({ typ: "uloha", ...zaklad(u.id, u.datum, dnes), uloha: u }));
 
-  // Zapísaný čas (výkazy poradcov): na úlohách, e-mailoch, hovoroch a po poradcoch
-  const vykazyRaw = raw.vykazy ?? [];
-  for (const u of ulohy) u.minuty = vykazyRaw.filter((v) => v.uloha === u.id).reduce((s, v) => s + v.minuty, 0);
-  const vykazy: ZapisKlienta[] = vykazyRaw.map((v) => ({
-    id: v.id,
-    poradca: menoPoradcu(v.poradca),
-    datum: v.datum,
-    den: denStlpec(v.datum, dnes),
-    minuty: v.minuty,
-    trvanie: trvanie(v.minuty),
-    uloha: v.uloha,
-    email: v.email,
-    hovor: v.hovor,
-    ciel: v.uloha
-      ? (ulohy.find((u) => u.id === v.uloha)?.nazov ?? "Úloha")
-      : v.email
-        ? (emaily.get(v.email)?.predmet ?? "E-mail")
-        : v.hovor
-          ? (hovory.get(v.hovor)?.nazov ?? "Hovor")
-          : "",
-    popis: v.popis,
-  }));
-  for (const v of vykazyRaw) {
-    if (!v.poradca) continue;
-    const s = statPoradcu.get(v.poradca) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, zapisane: 0, posledny: "" };
-    s.zapisane += v.minuty;
-    statPoradcu.set(v.poradca, s);
-  }
-  const zapisaneMin = vykazyRaw.reduce((s, v) => s + v.minuty, 0);
-
-  // Úlohy pri hovore či maili v poradí, v akom vznikli (ako kroky v zhrnutí)
-  for (const z of [...hovory.values(), ...emaily.values()]) z.ulohy.sort((a, b) => a.datum.localeCompare(b.datum));
+  // Zapísaný čas (výkazy poradcov)
+  const vykazy: ZapisKlienta[] = raw.vykazy.map((v) => {
+    if (v.poradca) poradca(v.poradca).zapisane += v.minuty;
+    return {
+      id: v.id,
+      poradca: menoPoradcu(v.poradca),
+      datum: v.datum,
+      den: denStlpec(v.datum, dnes),
+      minuty: v.minuty,
+      trvanie: trvanie(v.minuty),
+      uloha: v.uloha,
+      email: v.email,
+      hovor: v.hovor,
+      ciel: v.uloha
+        ? (ulohy.find((u) => u.id === v.uloha)?.nazov ?? "Úloha")
+        : v.email
+          ? (emaily.find((e) => e.id === v.email)?.predmet ?? "E-mail")
+          : v.hovor
+            ? (hovory.find((h) => h.id === v.hovor)?.nazov ?? "Hovor")
+            : "",
+      popis: v.popis,
+    };
+  });
+  const zapisaneMin = vykazy.reduce((s, v) => s + v.minuty, 0);
 
   // Správy v chate: po dňoch (obsah sa na serveri neukladá, len počty)
-  const spravyPoDnoch = new Map<string, PolozkaSpravy & { _poradcovia: Set<string> }>();
+  const spravyPoDnoch = new Map<string, PolozkaSpravy>();
   let spravyOdKlienta = 0;
   for (const s of raw.spravy) {
     if (!s.datum) continue;
     const den = s.datum.slice(0, 10);
-    const od = s.od === klientEmail;
-    if (od) spravyOdKlienta += 1;
-    const p = spravyPoDnoch.get(den) ?? {
-      typ: "spravy" as const,
+    if (s.od_klienta) spravyOdKlienta += 1;
+    const p: PolozkaSpravy = spravyPoDnoch.get(den) ?? {
+      typ: "spravy",
       ...zaklad(`spravy-${den}`, s.datum, dnes),
       pocet: 0,
       odKlienta: 0,
       odPoradcov: 0,
       subory: 0,
       poradcovia: [],
-      _poradcovia: new Set<string>(),
     };
     p.pocet += 1;
-    if (od) p.odKlienta += 1;
+    if (s.od_klienta) p.odKlienta += 1;
     else p.odPoradcov += 1;
     if (s.typ === "subor") p.subory += 1;
-    if (s.datum > p.datum) p.datum = s.datum;
-    for (const por of [s.poradca, s.poradca2]) if (por) p._poradcovia.add(por);
+    if (s.datum > p.datum) Object.assign(p, zaklad(p.id, s.datum, dnes));
+    for (const m of [s.poradca, s.poradca2]) if (m && !p.poradcovia.includes(menoPoradcu(m))) p.poradcovia.push(menoPoradcu(m));
     spravyPoDnoch.set(den, p);
     zapisPoradcu(s.poradca, s.datum, "spravy");
   }
-  const spravy: PolozkaSpravy[] = [...spravyPoDnoch.values()].map(({ _poradcovia, ...p }) => ({
-    ...p,
-    ...zaklad(p.id, p.datum, dnes),
-    poradcovia: [..._poradcovia].map(menoPoradcu),
-  }));
 
   // Časová os, najnovšie hore
-  const polozky: Polozka[] = [...hovory.values(), ...emaily.values(), ...samostatne, ...spravy].sort((a, b) =>
+  const polozky: Polozka[] = [...hovory, ...emaily, ...samostatne, ...spravyPoDnoch.values()].sort((a, b) =>
     b.datum.localeCompare(a.datum),
   );
-
-  const vsetkyHovory = [...hovory.values()];
-  const casSpolu = raw.hovory.reduce((s, h) => s + (h.trvanie_s || 0), 0);
-  const uskutocnene = vsetkyHovory.filter((h) => !h.zmeskany).length;
-  const datumy = polozky.map((p) => p.datum).filter(Boolean);
+  const kontakty = polozky.filter((p) => p.typ !== "uloha").map((p) => p.datum);
+  const casSpolu = raw.hovory.reduce((s, h) => s + (h.sekundy || 0), 0);
 
   const poradcovia: PoradcaSuhrn[] = [...new Set([...raw.klient.poradcovia, ...statPoradcu.keys()])]
-    .map((id) => {
-      const s = statPoradcu.get(id) ?? { hovory: 0, cas: 0, spravy: 0, emaily: 0, zapisane: 0, posledny: "" };
-      return {
-        meno: menoPoradcu(id),
-        hovory: s.hovory,
-        casNaHovoroch: dlzka(s.cas),
-        spravy: s.spravy,
-        emaily: s.emaily,
-        zapisane: s.zapisane ? trvanie(s.zapisane) : "",
-        posledny: s.posledny ? kedy(s.posledny, dnes) : "",
-        _posledny: s.posledny,
-      };
-    })
-    .sort((a, b) => b._posledny.localeCompare(a._posledny))
-    .map(({ _posledny, ...p }) => p);
+    .map((pid) => ({ pid, s: statPoradcu.get(pid) ?? prazdna() }))
+    .sort((a, b) => b.s.posledny.localeCompare(a.s.posledny))
+    .map(({ pid, s }) => ({
+      meno: menoPoradcu(pid),
+      hovory: s.hovory,
+      casNaHovoroch: dlzka(s.cas),
+      spravy: s.spravy,
+      emaily: s.emaily,
+      zapisane: s.zapisane ? trvanie(s.zapisane) : "",
+      posledny: s.posledny ? kedy(s.posledny, dnes) : "",
+    }));
 
   return {
     id: raw.klient.id,
     meno: raw.klient.meno,
-    email: raw.klient.email,
     znacka: raw.klient.znacka,
+    kontext: raw.klient.kontext,
+    osoby: raw.klient.osoby,
+    identifikatory: raw.klient.identifikatory,
     suhrn: {
-      hovory: vsetkyHovory.length,
-      zmeskane: vsetkyHovory.length - uskutocnene,
+      hovory: hovory.length,
       casNaHovoroch: dlzka(casSpolu),
-      priemerHovoru: uskutocnene ? dlzka(casSpolu / uskutocnene) : "–",
-      emaily: emaily.size,
-      ulohy: ulohy.length,
+      emaily: emaily.length,
+      ulohy: ulohy.filter((u) => u.stav !== "Zrušená").length,
+      aktivne: ulohy.filter((u) => u.stav === "Aktívna").length,
       spravy: raw.spravy.length,
       spravyOdKlienta,
-      poslednyKontakt: datumy.length ? kedy(datumy[0], dnes) : "Zatiaľ žiadny",
-      prvyKontakt: datumy.length ? datumKratko(datumy[datumy.length - 1]) : "",
+      poslednyKontakt: kontakty.length ? kedy(kontakty[0], dnes) : "Zatiaľ žiadny",
+      prvyKontakt: kontakty.length ? datumKratko(kontakty[kontakty.length - 1]) : "",
       zapisane: trvanie(zapisaneMin),
       zapisaneMin,
       odpracovane: trvanie(zapisaneMin + Math.round(casSpolu / 60)),
     },
-    zalozeny: datumKratko(raw.klient.zalozeny),
     poradcovia,
     polozky,
-    hovory: vsetkyHovory,
-    emaily: [...emaily.values()],
-    ulohy: ulohy.sort((a, b) => b.datum.localeCompare(a.datum)),
+    hovory,
+    ulohy,
     vykazy,
-    pocty: { hovor: hovory.size, email: emaily.size, uloha: ulohy.length, spravy: raw.spravy.length },
   };
-}
+});
 
-// ---------- Zoznam klientov (server skript prehlad_klienti) ----------
+// ---------- Zoznam klientov (server skript web_klienti) ----------
 
 type RawZoznam = {
-  pouzivatel: { email: string; meno: string };
-  od30: string;
   suhrn: { klienti: number; hovory: number; cas_s: number; emaily: number; ulohy: number; spravy: number };
   klienti: {
     id: string;
     meno: string;
-    email: string;
     znacka: string;
+    adresy: string[];
+    osoby: string[];
     poradcovia: string[];
     hovory: number;
     cas_s: number;
     emaily: number;
     ulohy: number;
+    aktivne: number;
     spravy: number;
     posledny_kontakt: string | null;
-    posledny_typ: string | null;
   }[];
-  posledne: {
-    typ: "hovor" | "email" | "uloha" | "spravy";
-    id?: string;
-    klient: string;
-    klient_meno: string;
-    datum: string | null;
-    text: string;
-    tema?: string;
-    trello?: string;
-    trvanie_s?: number;
-    pocet?: number;
-  }[];
+  posledne: { typ: "hovor" | "email"; id: string; klient: string; klient_meno: string; datum: string | null; text: string; trvanie_s: number }[];
 };
 
 export type KlientRiadok = {
   id: string;
   meno: string;
-  email: string;
   znacka: string;
+  /** E-maily, domény a iné údaje, podľa ktorých sa klient spozná. */
+  adresy: string[];
+  osoby: string[];
   poradcovia: string[];
   hovory: number;
-  casNaHovoroch: string;
   emaily: number;
-  ulohy: number;
+  aktivne: number;
   spravy: number;
   poslednyKontakt: string;
-  poslednyTyp: string | null;
   poslednyDatum: string;
 };
 
 export type Aktivita = {
-  typ: "hovor" | "email" | "uloha" | "spravy";
-  klientId: string;
+  id: string;
+  typ: "hovor" | "email";
   klient: string;
   den: string;
   cas: string;
@@ -591,68 +440,60 @@ export type Aktivita = {
   bezTemy: boolean;
   pozn: string;
   href: string;
-  externy: boolean;
 };
 
 export type Prehlad = {
-  meno: string;
   suhrn: { klienti: number; hovory: number; casNaHovoroch: string; emaily: number; ulohy: number; spravy: number };
   klienti: KlientRiadok[];
   posledne: Aktivita[];
 };
 
 export async function nacitajPrehlad(): Promise<Prehlad> {
-  const raw = await frappeGet<RawZoznam>("prehlad_klienti");
+  const raw = await nacitaj<RawZoznam>("web_klienti");
   await io();
   const dnes = teraz();
+  const { cas_s, ...suhrn } = raw.suhrn;
   return {
-    meno: raw.pouzivatel.meno,
-    suhrn: {
-      klienti: raw.suhrn.klienti,
-      hovory: raw.suhrn.hovory,
-      casNaHovoroch: dlzka(raw.suhrn.cas_s),
-      emaily: raw.suhrn.emaily,
-      ulohy: raw.suhrn.ulohy,
-      spravy: raw.suhrn.spravy,
-    },
+    suhrn: { ...suhrn, casNaHovoroch: dlzka(cas_s) },
     klienti: raw.klienti.map((k) => ({
       id: k.id,
       meno: k.meno,
-      email: k.email,
       znacka: k.znacka,
+      adresy: k.adresy,
+      osoby: k.osoby,
       poradcovia: k.poradcovia,
       hovory: k.hovory,
-      casNaHovoroch: dlzka(k.cas_s),
       emaily: k.emaily,
-      ulohy: k.ulohy,
+      aktivne: k.aktivne,
       spravy: k.spravy,
       poslednyKontakt: k.posledny_kontakt ? kedy(k.posledny_kontakt, dnes) : "zatiaľ bez kontaktu",
-      poslednyTyp: k.posledny_typ,
       poslednyDatum: k.posledny_kontakt ?? "",
     })),
     posledne: raw.posledne.map((a): Aktivita => {
-      const spolu = { typ: a.typ, klientId: a.klient, klient: a.klient_meno, den: denStlpec(a.datum, dnes), cas: cas(a.datum) };
-      if (a.typ === "hovor") {
-        const t = a.trvanie_s ?? 0;
-        return {
-          ...spolu,
-          ...nazovHovoru(a.tema || null, t, a.tema ? "Hotové" : ""),
-          pozn: t > 0 ? dlzka(t) : "",
-          href: a.id ? hrefHovor(a.klient, a.id) : hrefKlient(a.klient),
-          externy: false,
-        };
-      }
-      if (a.typ === "email") {
-        const href = a.id ? hrefEmail(a.klient, a.id) : hrefKlient(a.klient);
-        return { ...spolu, nazov: a.text || "(bez predmetu)", bezTemy: false, pozn: "", href, externy: false };
-      }
-      if (a.typ === "uloha") {
-        const nazov = a.text.replace(/^Úloha:\s*/, "");
-        return { ...spolu, nazov, bezTemy: false, pozn: "", href: a.trello || hrefKlient(a.klient), externy: Boolean(a.trello) };
-      }
-      const n = a.pocet ?? 0;
-      const nazov = `${n} ${sklon(n, "správa", "správy", "správ")} v chate`;
-      return { ...spolu, nazov, bezTemy: false, pozn: "", href: hrefKlient(a.klient), externy: false };
+      const spolu = { id: a.id, typ: a.typ, klient: a.klient_meno || "Nezaradený", den: denStlpec(a.datum, dnes), cas: cas(a.datum) };
+      if (a.typ === "email") return { ...spolu, nazov: a.text || "(bez predmetu)", bezTemy: false, pozn: "", href: hrefEmail(a.id) };
+      return {
+        ...spolu,
+        ...nazovHovoru(a.text || null, a.trvanie_s, a.text ? "Hotové" : ""),
+        pozn: a.trvanie_s > 0 ? dlzka(a.trvanie_s) : "",
+        href: a.klient ? hrefHovor(a.klient, a.id) : hrefKlient(a.klient),
+      };
     }),
   };
 }
+
+// ---------- Úprava klienta (server skript web_firma) ----------
+
+export const DRUHY_UDAJOV = ["E-mail", "Doména", "IČO", "DIČ", "Iné"] as const;
+
+export type UdajeKlienta = {
+  id: string;
+  nazov: string;
+  kontext: string;
+  identifikatory: { typ: string; hodnota: string }[];
+  osoby: string[];
+  /** Všetci ľudia z mobilnej appky a klient, ku ktorému teraz patria. */
+  ludia: { id: string; email: string; firma: string; firma_nazov: string }[];
+};
+
+export const nacitajUdaje = (id?: string) => nacitaj<UdajeKlienta>("web_firma", { akcia: "udaje", id: id ?? "" });
