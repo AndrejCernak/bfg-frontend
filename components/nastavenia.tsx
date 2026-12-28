@@ -81,7 +81,7 @@ export function PrepojenieClaude({ adresa, prepojenia }: { adresa: string; prepo
       </p>
       <ol className="space-y-3">
         {[
-          <>V Claude otvorte Settings, Connectors a zvoľte Add custom connector.</>,
+          <>V Claude otvorte Customize, Connectors, kliknite na Add a zvoľte Add custom connector.</>,
           <>
             Vložte túto adresu:
             <span className="mt-2 flex flex-wrap items-center gap-2">

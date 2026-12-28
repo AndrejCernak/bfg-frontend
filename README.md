@@ -42,7 +42,7 @@ potom už len dokončiť.
 
 ### Claude
 
-Adresa `https://<web>/mcp` sa v Claude pridá v Settings → Connectors → Add custom connector. Claude otvorí prihlásenie na tomto webe
+Adresa `https://<web>/mcp` sa v Claude pridá v Customize → Connectors → Add → Add custom connector. Claude otvorí prihlásenie na tomto webe
 a stránku so súhlasom. Prepojenie sa ruší v Nastaveniach.
 
 - Pripojiť sa smie len Claude a Claude Code, zoznam je v `lib/oauth.ts`.

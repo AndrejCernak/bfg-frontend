@@ -180,7 +180,8 @@ export function htmlNaText(html: string): string {
 function rozdelZhrnutie(text: string): { tema: string | null; odseky: Odsek[] } {
   let tema: string | null = null;
   const odseky: Odsek[] = [];
-  for (const blok of text.split(/\n\s*\n/)) {
+  // Prázdny riadok medzi časťami AI niekedy vynechá, preto novú časť začína aj jej nadpis.
+  for (const blok of text.split(/\n\s*\n|\n(?=\s*(?:t[ée]ma|zhrnutie|dohodnuté kroky|dôležité údaje)\s*:)/i)) {
     const riadky = blok.split("\n").map((r) => r.trim()).filter(Boolean);
     if (riadky.length === 0) continue;
     let nadpis: string | null = null;

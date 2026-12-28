@@ -21,6 +21,19 @@ def esc(s):
     return str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
+def oprav_diakritiku(text):
+    """n8n číta niektoré maily (format=flowed) zle: UTF-8 rozloží na jednotlivé bajty a z „Dobrý“ je „DobrÃ½“.
+    Riadok sa opraví, len keď z neho naspäť vyjde platné UTF-8. Správne napísaný riadok tým neprejde a ostane, ako je."""
+    riadky = []
+    for riadok in str(text or "").split("\n"):
+        try:
+            riadok = riadok.encode("latin-1").decode("utf-8")
+        except Exception:
+            pass
+        riadky.append(riadok)
+    return "\n".join(riadky)
+
+
 akcia = param("akcia")
 zdroj = param("zdroj")
 if zdroj not in ("email", "hovor"):
@@ -29,7 +42,7 @@ if zdroj not in ("email", "hovor"):
 if akcia == "sprava":
     od = param("od")
     predmet = param("predmet") or "(bez predmetu)"
-    text = str(frappe.form_dict.get("text") or "")[:20000]
+    text = oprav_diakritiku(frappe.form_dict.get("text"))[:20000]
     firma = None
     sposob = ""
     spracovany = False
