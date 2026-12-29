@@ -6,7 +6,7 @@ import { type MoznostiKlienta, moznostiKlienta, zapisatCas } from "@/app/actions
 import { datumKratko } from "@/lib/datum";
 import { naMinuty, trvanie } from "@/lib/trvanie";
 import { IkonaHotovo, IkonaMinus, IkonaPlus } from "./ikony";
-import { Okno, oknoFormular, oknoPata, oknoTelo } from "./okno";
+import { Okno, oknoFormular, oknoPata, oknoTelo, oknoZavriet } from "./okno";
 import { useJa, useOkna } from "./okna";
 import { Typ, pole, popisPola, tlacidlo } from "./ui";
 import { Vyber } from "./vyber";
@@ -175,7 +175,7 @@ export function OknoCasu({ ciel, zavri }: { ciel: CielCasu; zavri: () => void })
                   type="button"
                   aria-pressed={minuty === r}
                   onClick={() => setText(trvanie(r))}
-                  className={`rounded-full border px-2 py-1.5 text-[0.94rem] whitespace-nowrap transition-colors ${
+                  className={`rounded-full border px-1 py-1.5 text-[0.94rem] whitespace-nowrap transition-colors pointer-coarse:py-2.5 ${
                     minuty === r ? "border-antracit bg-antracit font-bold text-white" : "border-linka-silna hover:border-petrol hover:bg-mata"
                   }`}
                 >
@@ -210,7 +210,7 @@ export function OknoCasu({ ciel, zavri }: { ciel: CielCasu; zavri: () => void })
                 value={datum}
                 max={ja.dnes}
                 onChange={(e) => e.target.value && setDatum(e.target.value)}
-                className={`${pole} w-auto! rounded-full! py-2!`}
+                className={`${pole} w-auto! rounded-full! py-2! max-sm:min-w-32 max-sm:flex-1`}
               />
             </div>
           </fieldset>
@@ -251,7 +251,7 @@ export function OknoCasu({ ciel, zavri }: { ciel: CielCasu; zavri: () => void })
           )}
         </div>
         <div className={oknoPata}>
-          <button type="button" onClick={zavri} className={tlacidlo.tiche}>
+          <button type="button" onClick={zavri} className={`${tlacidlo.tiche} ${oknoZavriet}`}>
             Zavrieť
           </button>
           <button type="submit" disabled={caka || !minuty} className={tlacidlo.hlavne}>

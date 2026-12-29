@@ -11,7 +11,7 @@ export function ZmazatZapis({ id, popis }: { id: string; popis: string }) {
   const [pyta, setPyta] = useState(false);
   const [caka, spusti] = useTransition();
   const [chyba, setChyba] = useState("");
-  const trieda = "text-sm whitespace-nowrap text-tlmena transition-colors";
+  const trieda = "text-sm whitespace-nowrap text-tlmena transition-colors pointer-coarse:py-2";
   if (!pyta) {
     return (
       <button type="button" onClick={() => setPyta(true)} aria-label={`Zmazať zápis: ${popis}`} className={`${trieda} hover:text-varovanie`}>
@@ -21,7 +21,7 @@ export function ZmazatZapis({ id, popis }: { id: string; popis: string }) {
   }
   return (
     <span className="flex flex-col items-end">
-      <span className="flex gap-3">
+      <span className="flex items-end gap-x-3 max-sm:flex-col">
         <button
           type="button"
           autoFocus
@@ -33,7 +33,7 @@ export function ZmazatZapis({ id, popis }: { id: string; popis: string }) {
               else setChyba(v.chyba);
             })
           }
-          className="text-sm font-bold whitespace-nowrap text-varovanie"
+          className="text-sm font-bold whitespace-nowrap text-varovanie pointer-coarse:py-2"
         >
           {caka ? "Mažem…" : "Naozaj zmazať"}
         </button>

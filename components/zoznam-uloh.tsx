@@ -3,18 +3,29 @@
 import type { Uloha } from "@/lib/ulohy";
 import { ZapisatCas, useOkna } from "./okna";
 import { StavUlohyMenu } from "./stav-ulohy";
+import { BODKA, spoj } from "./ui";
 
 /** Úlohy v riadkoch: na stránke Úlohy, pri klientovi, hovore a e-maile. Kliknutím sa úloha otvorí. */
-export function RiadkyUloh({ ulohy, uzke = false, bezKlienta = false }: { ulohy: Uloha[]; uzke?: boolean; bezKlienta?: boolean }) {
+export function RiadkyUloh({
+  ulohy,
+  uzke = false,
+  bezKlienta = false,
+  bezRiesitela = false,
+}: {
+  ulohy: Uloha[];
+  uzke?: boolean;
+  bezKlienta?: boolean;
+  bezRiesitela?: boolean;
+}) {
   const { uloha } = useOkna();
   return (
     <ul className={uzke ? "border-t border-linka" : "-mx-3 border-t border-linka"}>
       {ulohy.map((u) => {
-        const meta = [
+        const meta = spoj([
           !bezKlienta && (u.klient || "bez klienta"),
-          u.riesitel ? `rieši ${u.riesitel}` : "na rozdelenie",
-          u.stav === "Aktívna" ? null : u.uzavreta,
-        ].filter(Boolean);
+          !bezRiesitela && (u.riesitel ? `rieši ${u.riesitel}` : "na rozdelenie"),
+          u.stav !== "Aktívna" && u.uzavreta,
+        ]);
         return (
           <li
             key={u.id}
@@ -27,14 +38,17 @@ export function RiadkyUloh({ ulohy, uzke = false, bezKlienta = false }: { ulohy:
                 {u.nazov}
               </button>
               <p className="mt-0.5 text-sm text-tlmena">
-                {meta.join(" · ")}
+                {meta}
                 {u.terminText && u.stav === "Aktívna" && (
-                  <span className={u.poTermine ? "font-bold text-varovanie" : ""}> · termín {u.terminText}</span>
+                  <>
+                    {meta && BODKA}
+                    <span className={`whitespace-nowrap ${u.poTermine ? "font-bold text-varovanie" : ""}`}>termín {u.terminText}</span>
+                  </>
                 )}
               </p>
             </div>
-            <div className={`relative flex flex-wrap items-center gap-3 ${uzke ? "mt-2" : ""}`}>
-              {u.cas && <span className="font-bold whitespace-nowrap">{u.cas}</span>}
+            <div className={`relative flex flex-wrap items-center gap-2 sm:gap-3 ${uzke ? "mt-2" : "max-sm:w-full"}`}>
+              {u.cas && <span className="font-bold whitespace-nowrap max-sm:order-last max-sm:ml-auto">{u.cas}</span>}
               <StavUlohyMenu u={u} />
               {u.stav === "Aktívna" && (
                 <ZapisatCas ciel={{ typ: "uloha", id: u.id, nazov: u.nazov, klientId: u.klientId, klient: u.klient || undefined, poradcaId: u.riesitelId }} />

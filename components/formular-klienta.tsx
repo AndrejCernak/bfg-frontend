@@ -23,7 +23,7 @@ const DRUHY = [
 
 function Blok({ nadpis, popis, children }: { nadpis: string; popis: ReactNode; children: ReactNode }) {
   return (
-    <section className="grid gap-x-10 gap-y-4 border-t border-linka py-7 lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <section className="grid gap-x-10 gap-y-4 border-t border-linka py-6 sm:py-7 lg:grid-cols-[17rem_minmax(0,1fr)]">
       <div>
         <h2 className="text-[1.1rem] font-bold tracking-[-0.015em]">{nadpis}</h2>
         <div className="mt-1 text-[0.94rem] text-tlmena">{popis}</div>

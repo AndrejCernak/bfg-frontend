@@ -4,12 +4,12 @@ import type { Diktat } from "@/lib/klient";
 export function Diktaty({ diktaty }: { diktaty: Diktat[] }) {
   if (diktaty.length === 0) return null;
   return (
-    <section className="mt-12">
+    <section className="mt-10 sm:mt-12">
       <h2 className="text-[1.15rem] font-bold tracking-[-0.015em]">Nadiktované po hovore</h2>
       <p className="mt-0.5 mb-5 text-sm text-tlmena">Nápady poradcu. Úlohy z nich vytvorila AI.</p>
       <ul className="max-w-[68ch] space-y-4">
         {diktaty.map((d) => (
-          <li key={d.id} className="rounded-karta border border-linka-silna p-5">
+          <li key={d.id} className="rounded-karta border border-linka-silna p-4 sm:p-5">
             <p>
               <span className="font-bold">{d.poradca}</span>{" "}
               <span className="text-sm text-tlmena">

@@ -8,7 +8,7 @@ import { normalizuj } from "@/lib/text";
 import type { HovorRiadok } from "@/lib/zoznamy";
 import { Hladanie, Panel, Pocet } from "./hladanie";
 import { IkonaVpravo } from "./ikony";
-import { Prazdne, zoznam } from "./ui";
+import { BODKA, Prazdne, spoj, zoznam } from "./ui";
 
 const STLPCE = "xl:grid-cols-[6rem_12rem_minmax(0,1fr)_9rem_5.5rem_1rem]";
 
@@ -23,7 +23,7 @@ export function ZoznamHovorov({ hovory }: { hovory: HovorRiadok[] }) {
   return (
     <>
       <Panel>
-        <Hladanie hodnota={hladat} zmen={setHladat} popis="Hľadať klienta, tému alebo poradcu" />
+        <Hladanie hodnota={hladat} zmen={setHladat} popis="Hľadať klienta, tému, poradcu" />
         <Pocet>
           {vysledok.length} {sklon(vysledok.length, "hovor", "hovory", "hovorov")}
         </Pocet>
@@ -44,11 +44,15 @@ export function ZoznamHovorov({ hovory }: { hovory: HovorRiadok[] }) {
               <Link href={h.href} className={`${zoznam.riadok} ${STLPCE}`}>
                 {/* mobil */}
                 <span className="block xl:hidden">
-                  <span className={`block ${h.bezTemy ? "text-tlmena" : "font-bold"}`}>{h.nazov}</span>
+                  <span className={`block leading-snug ${h.bezTemy ? "text-tlmena" : "font-bold"}`}>{h.nazov}</span>
                   <span className="mt-0.5 block text-sm text-tlmena">
-                    {h.klient} · {h.den} {h.cas}
-                    {h.dlzka && ` · ${h.dlzka}`}
-                    {h.ulohy > 0 && ` · ${h.ulohy} ${sklon(h.ulohy, "úloha", "úlohy", "úloh")}`}
+                    {spoj([h.klient, `${h.den} ${h.cas}`, !h.zmeskany && h.dlzka, h.ulohy > 0 && `${h.ulohy} ${sklon(h.ulohy, "úloha", "úlohy", "úloh")}`])}
+                    {h.zmeskany && (
+                      <>
+                        {BODKA}
+                        <span className="text-varovanie">nezdvihnutý</span>
+                      </>
+                    )}
                   </span>
                 </span>
                 {/* počítač */}

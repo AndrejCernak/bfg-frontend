@@ -23,7 +23,8 @@ async function Obsah() {
     <>
       <Hlavicka
         nadpis="Klienti"
-        popis="Firmy, úrady a ľudia, s ktorými pracujeme. Každý môže mať viac e-mailov, celú doménu aj IČO."
+        akcieNaMobile="skryte"
+        pomoc="Firmy, úrady a ľudia, s ktorými pracujeme. Každý môže mať viac e-mailov, celú doménu aj IČO."
         akcie={
           <Link href="/klienti/novy" className={tlacidlo.hlavne}>
             <IkonaPlus width={18} height={18} />

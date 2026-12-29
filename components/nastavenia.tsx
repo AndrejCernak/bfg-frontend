@@ -47,7 +47,7 @@ function Clen({ p }: { p: ClenTimu }) {
       >
         <label htmlFor={`z-${p.id}`}>
           <span className="block font-bold">{p.meno}</span>
-          <span className="block text-sm break-words text-tlmena">{p.email}</span>
+          <span className="block text-sm wrap-anywhere text-tlmena">{p.email}</span>
         </label>
         <div>
           <textarea id={`z-${p.id}`} value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={1000} className={pole} placeholder="Napríklad: účtovníctvo, DPH, komunikácia s daňovým úradom" />

@@ -131,3 +131,15 @@ export const IkonaStiahnut = (p: P) => (
     <path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14" />
   </svg>
 );
+
+export const IkonaViac = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="M4 6.5h16M4 12h16M4 17.5h16" />
+  </svg>
+);
+
+export const IkonaVlavo = (p: P) => (
+  <svg {...zaklad(p)}>
+    <path d="m15 18-6-6 6-6" />
+  </svg>
+);

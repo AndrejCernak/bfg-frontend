@@ -3,9 +3,13 @@ import { Suspense } from "react";
 
 import { IkonaVon } from "@/components/ikony";
 import { Logo } from "@/components/logo";
-import { MenuBocne, MenuBocneObsah, MenuHorne, MenuHorneObsah } from "@/components/navigacia";
+import { MenuBocne, MenuBocneObsah, MenuDole, MenuDoleObsah } from "@/components/navigacia";
 import { OknaWebu } from "@/components/okna";
 import { nacitajJa } from "@/lib/ja";
+
+async function Meno() {
+  return <p className="min-w-0 truncate text-sm text-sivy">{(await nacitajJa()).meno}</p>;
+}
 
 async function Prihlaseny() {
   const ja = await nacitajJa();
@@ -44,27 +48,24 @@ export default function PrehladLayout({ children }: { children: React.ReactNode 
           </div>
         </aside>
 
-        {/* Mobil: lišta hore */}
-        <header className="sticky top-0 z-10 bg-antracit lg:hidden">
-          <div className="flex items-center justify-between px-5 pt-4 pb-1.5">
-            <Link href="/" aria-label="Babylo – prehľad">
-              <Logo svetle sirka={122} />
-            </Link>
-            <form action="/odhlasenie" method="post">
-              <button type="submit" className="flex items-center gap-2 rounded-full px-2 py-1.5 text-sivy">
-                <IkonaVon width={18} height={18} />
-                Odhlásiť
-              </button>
-            </form>
-          </div>
-          <Suspense fallback={<MenuHorneObsah cesta="" />}>
-            <MenuHorne />
+        {/* Mobil: hore len logo a kto je prihlásený, menu je dole pri palci. Pri posúvaní odíde z obrazovky;
+            sticky je tu preto, aby Safari na iPhone zafarbilo aj pás s hodinami. */}
+        <header className="sticky -top-28 flex items-center justify-between gap-6 bg-antracit pt-[max(0.8rem,env(safe-area-inset-top))] pr-[calc(1.25rem+env(safe-area-inset-right))] pb-3 pl-[calc(1.25rem+env(safe-area-inset-left))] sm:pr-[calc(2rem+env(safe-area-inset-right))] sm:pl-[calc(2rem+env(safe-area-inset-left))] lg:hidden">
+          <Link href="/" aria-label="Babylo – prehľad" className="shrink-0">
+            <Logo svetle sirka={122} />
+          </Link>
+          <Suspense fallback={null}>
+            <Meno />
           </Suspense>
         </header>
 
-        <main className="min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-7xl px-5 pt-7 pb-24 sm:px-8 lg:px-10 lg:pt-10">{children}</div>
+        <main className="min-w-0 flex-1 pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+          <div className="mx-auto w-full max-w-7xl px-5 pt-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-7 lg:px-10 lg:pt-10 lg:pb-24">{children}</div>
         </main>
+
+        <Suspense fallback={<MenuDoleObsah cesta="" />}>
+          <MenuDole />
+        </Suspense>
       </div>
     </OknaWebu>
   );

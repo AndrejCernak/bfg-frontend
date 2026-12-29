@@ -38,9 +38,12 @@ html {
   font-size: 106.25%; /* 17 px základ: pohodlné čítanie, ale stále prehľadné */
   -webkit-text-size-adjust: 100%;
   /* Kde sa začína obsah pod hornou lištou. Next podľa toho vie, že po prechode na inú stránku má skočiť hore. */
-  scroll-padding-top: 8.2rem;
+  scroll-padding-top: 4.6rem;
+  scroll-padding-bottom: 6rem; /* pole pri písaní neostane pod spodným menu */
+  -webkit-tap-highlight-color: rgb(45 224 219 / 0.22);
   @media (width >= 64rem) {
     scroll-padding-top: 2.4rem;
+    scroll-padding-bottom: 0;
   }
 }
 
@@ -66,9 +69,52 @@ body {
   line-height: 1.55;
 }
 
+/* Prihlásenie je celé tmavé, aj pod lištami prehliadača v telefóne. */
+body:has(main.bg-antracit) {
+  background: var(--color-antracit);
+}
+
 button:not(:disabled),
 [role="button"] {
   cursor: pointer;
+}
+
+a,
+button,
+label,
+input {
+  touch-action: manipulation; /* dvojité ťuknutie nepribližuje stránku */
+}
+
+/* Prázdne hľadanie nemá krížik, ani miesto preň, ktoré by orezalo text v poli. */
+input[type="search"]:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* iPhone: pole s dátumom má vlastnú šírku a text v strede. Nech vyzerá ako ostatné polia. */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    min-height: 2.9rem;
+  }
+  input::-webkit-date-and-time-value {
+    margin: 0;
+    min-height: 1.5em;
+    text-align: left;
+  }
+}
+
+/* Rad záložiek, ktorý sa na mobile posúva do strany a siaha až po okraj obrazovky. */
+@utility posuvne {
+  overflow-x: auto;
+  scrollbar-width: none;
+  @media (width < 48rem) {
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+    scroll-padding-inline: 1.25rem;
+  }
 }
 
 /* Vo vrstve base, aby si polia s vlastným orámovaním mohli obrys vypnúť. */

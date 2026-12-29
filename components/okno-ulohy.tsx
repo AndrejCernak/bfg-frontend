@@ -7,7 +7,7 @@ import { type UdajeUlohy, nacitajUlohu, upravitUlohu, vytvoritUlohu, zmenitStavU
 import type { StavUlohy, Uloha } from "@/lib/ulohy";
 import { IkonaHodiny, IkonaVpravo } from "./ikony";
 import { poradcoviaSoMnou } from "./filtre";
-import { Okno, oknoFormular, oknoPata, oknoTelo } from "./okno";
+import { Okno, oknoFormular, oknoPata, oknoTelo, oknoZavriet } from "./okno";
 import { useJa, useOkna } from "./okna";
 import { PO_ZMENE, moznostiStavu } from "./stav-ulohy";
 import { Typ, odkaz, pole, popisPola, tlacidlo } from "./ui";
@@ -133,7 +133,7 @@ export function OknoNovejUlohy({ navrh, zavri }: { navrh: NovaUloha; zavri: () =
           )}
         </div>
         <div className={oknoPata}>
-          <button type="button" onClick={zavri} className={tlacidlo.tiche}>
+          <button type="button" onClick={zavri} className={`${tlacidlo.tiche} ${oknoZavriet}`}>
             Zavrieť
           </button>
           <button type="submit" disabled={caka} className={tlacidlo.hlavne}>
@@ -240,7 +240,7 @@ function DetailUlohy({ u, dokoncit, zavri }: { u: Uloha; dokoncit: boolean; zavr
                 disabled={caka || Boolean(preco)}
                 title={preco}
                 onClick={() => vyberStav(stav)}
-                className={`flex-1 rounded-full px-4 py-1.5 text-[0.94rem] whitespace-nowrap transition-colors disabled:cursor-not-allowed sm:px-5 ${
+                className={`flex-1 rounded-full px-2 py-1.5 text-[0.94rem] whitespace-nowrap transition-colors pointer-coarse:py-2 disabled:cursor-not-allowed sm:px-5 ${
                   stav === oznaceny ? "bg-antracit font-bold text-white" : "text-atrament enabled:hover:bg-tyrkys disabled:text-tlmena/60"
                 }`}
               >
@@ -276,7 +276,7 @@ function DetailUlohy({ u, dokoncit, zavri }: { u: Uloha; dokoncit: boolean; zavr
                   <input id={`${id}-n`} value={p.nazov} onChange={(e) => zmen({ nazov: e.target.value })} maxLength={140} autoComplete="off" className={pole} />
                 </Pole>
                 <Pole nazov="Podrobnosti" id={`${id}-p`}>
-                  <textarea id={`${id}-p`} value={p.popis} onChange={(e) => zmen({ popis: e.target.value })} rows={p.popis ? 6 : 3} className={pole} placeholder="Čo treba vedieť k úlohe" />
+                  <textarea id={`${id}-p`} value={p.popis} onChange={(e) => zmen({ popis: e.target.value })} rows={p.popis ? 6 : 3} className={`${pole} field-sizing-content min-h-24`} placeholder="Čo treba vedieť k úlohe" />
                 </Pole>
               </>
             ) : (

@@ -8,7 +8,7 @@ import { normalizuj } from "@/lib/text";
 import type { EmailRiadok, StavEmailov } from "@/lib/zoznamy";
 import { Hladanie, Panel, Pocet } from "./hladanie";
 import { IkonaVpravo } from "./ikony";
-import { Prazdne, zoznam } from "./ui";
+import { Prazdne, spoj, zoznam } from "./ui";
 
 const STLPCE = "xl:grid-cols-[6.5rem_14rem_minmax(0,1fr)_9rem_1rem]";
 const PRAZDNE: Record<StavEmailov, string> = {
@@ -49,11 +49,9 @@ export function ZoznamEmailov({ emaily, stav }: { emaily: EmailRiadok[]; stav: S
               <li key={e.id}>
                 <Link href={e.href} className={`${zoznam.riadok} ${STLPCE}`}>
                   <span className="block xl:hidden">
-                    <span className="block font-bold">{e.predmet}</span>
+                    <span className="block leading-snug font-bold">{e.predmet}</span>
                     <span className="mt-0.5 block text-sm text-tlmena">
-                      {e.klient || e.od} · {e.odoslany && "odoslaný · "}
-                      {e.den} {e.cas}
-                      {stav === "nezaradene" && e.navrh && ` · asi ${e.navrh}`}
+                      {spoj([e.klient || e.od, e.odoslany && "odoslaný", `${e.den} ${e.cas}`, stav === "nezaradene" && e.navrh && `asi ${e.navrh}`])}
                     </span>
                   </span>
                   <span className="hidden xl:contents">

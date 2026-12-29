@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { FilterVykazov, Stiahnut } from "@/components/filtre";
 import { IkonaVpravo } from "@/components/ikony";
 import { ZapisatCas } from "@/components/okna";
-import { Cisla, Hlavicka, Nacitavanie, Prazdne, Sekcia, Typ, odkaz } from "@/components/ui";
+import { BODKA, Cisla, Hlavicka, Nacitavanie, Prazdne, Sekcia, Typ, odkaz } from "@/components/ui";
 import { ZmazatZapis } from "@/components/zmazat-zapis";
 import { sklon } from "@/lib/datum";
 import { type DenVykazu, type SuhrnRiadok, nacitajVykazy } from "@/lib/vykazy";
@@ -41,20 +41,22 @@ async function Obsah({ searchParams }: { searchParams: Promise<Hladanie> }) {
     <>
       <Hlavicka
         nadpis="Výkazy času"
-        popis="Hovory s klientmi sa rátajú samé. Ostatnú prácu si každý zapíše tu alebo priamo pri úlohe či e-maile."
+        pomoc="Hovory s klientmi sa rátajú samé. Ostatnú prácu si každý zapíše tu alebo priamo pri úlohe či e-maile."
         akcie={
           <>
             <Stiahnut zaklad="/vykazy/export" parametre={filter} vedlajsie />
-            <ZapisatCas vzhlad="hlavne" ciel={{ klientId: v.klient || undefined, poradcaId: v.poradca || undefined }} />
+            <span className="hidden sm:contents">
+              <ZapisatCas vzhlad="hlavne" ciel={{ klientId: v.klient || undefined, poradcaId: v.poradca || undefined }} />
+            </span>
           </>
         }
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <nav aria-label="Mesiac" className="flex items-center gap-1">
+        <nav aria-label="Mesiac" className="flex items-center gap-1 max-sm:w-full max-sm:justify-between max-sm:rounded-full max-sm:bg-mata max-sm:p-1">
           <Link
             href={adresa({ ...filter, mesiac: v.mesiac.predosly })}
-            className="rounded-full p-1.5 text-tlmena hover:bg-mata hover:text-atrament"
+            className="rounded-full p-2 text-petrol hover:bg-mata hover:text-atrament active:bg-white"
             aria-label="Predošlý mesiac"
           >
             <IkonaVpravo width={18} height={18} className="rotate-180" />
@@ -63,13 +65,13 @@ async function Obsah({ searchParams }: { searchParams: Promise<Hladanie> }) {
           {v.mesiac.dalsi ? (
             <Link
               href={adresa({ ...filter, mesiac: v.mesiac.dalsi })}
-              className="rounded-full p-1.5 text-tlmena hover:bg-mata hover:text-atrament"
+              className="rounded-full p-2 text-petrol hover:bg-mata hover:text-atrament active:bg-white"
               aria-label="Ďalší mesiac"
             >
               <IkonaVpravo width={18} height={18} />
             </Link>
           ) : (
-            <span className="p-1.5 text-sivy" aria-hidden>
+            <span className="p-2 text-sivy" aria-hidden>
               <IkonaVpravo width={18} height={18} />
             </span>
           )}
@@ -94,7 +96,7 @@ async function Obsah({ searchParams }: { searchParams: Promise<Hladanie> }) {
         ]}
       />
 
-      <div className="mt-10 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="mt-8 grid grid-cols-1 gap-12 sm:mt-10 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <section aria-label="Záznamy">
           {v.dni.length === 0 ? (
             <div className="border-t border-linka">
@@ -126,9 +128,9 @@ function Den({ den, sPoradcom }: { den: DenVykazu; sPoradcom: boolean }) {
       </div>
       <ul>
         {den.riadky.map((r) => (
-          <li key={r.kluc} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-linka py-3">
+          <li key={r.kluc} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-linka py-3 sm:gap-x-6">
             <div className="min-w-0">
-              <p className="font-bold">
+              <p className="leading-snug font-bold">
                 {r.href ? (
                   <Link href={r.href} className={odkaz}>
                     {r.nazov}
@@ -138,11 +140,11 @@ function Den({ den, sPoradcom }: { den: DenVykazu; sPoradcom: boolean }) {
                 )}
               </p>
               {r.popis && <p className="text-[0.94rem] text-tlmena">{r.popis}</p>}
-              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-tlmena">
+              <p className="mt-1 text-sm text-tlmena">
                 {r.typ && (
                   <>
                     <Typ typ={r.typ} />
-                    <span aria-hidden>·</span>
+                    {BODKA}
                   </>
                 )}
                 {r.klientHref ? (
@@ -152,24 +154,9 @@ function Den({ den, sPoradcom }: { den: DenVykazu; sPoradcom: boolean }) {
                 ) : (
                   r.klient
                 )}
-                {sPoradcom && (
-                  <>
-                    <span aria-hidden>·</span>
-                    {r.poradca}
-                  </>
-                )}
-                {r.automaticky && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span className="text-tlmena">rátané z hovoru</span>
-                  </>
-                )}
-                {r.zapisal && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span className="text-tlmena">zapísal(a) {r.zapisal}</span>
-                  </>
-                )}
+                {sPoradcom && BODKA + r.poradca.replaceAll(" ", "\u00a0")}
+                {r.automaticky && `${BODKA}rátané\u00a0z\u00a0hovoru`}
+                {r.zapisal && `${BODKA}zapísal(a) ${r.zapisal}`}
               </p>
             </div>
             <div className="text-right">

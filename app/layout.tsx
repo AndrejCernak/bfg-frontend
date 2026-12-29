@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#0b1a1d",
+  viewportFit: "cover", // spodné menu siaha až po okraj displeja
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

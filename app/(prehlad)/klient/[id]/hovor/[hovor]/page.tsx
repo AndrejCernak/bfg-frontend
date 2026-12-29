@@ -84,16 +84,16 @@ async function Obsah({ params }: { params: PageProps<"/klient/[id]/hovor/[hovor]
           { nazov: "Volal", hodnota: h.ktoVolal || "–" },
           {
             nazov: h.konferencia ? "Účastníci" : h.poradcovia.length > 1 ? "Poradcovia" : "Poradca",
-            hodnota: <span className="text-[1.15rem]">{(ucastnici.length ? ucastnici : h.poradcovia).join(", ") || "–"}</span>,
+            hodnota: <span className="text-[1.05rem] sm:text-[1.15rem]">{(ucastnici.length ? ucastnici : h.poradcovia).join(", ") || "–"}</span>,
           },
           { nazov: "Úlohy z hovoru", hodnota: h.ulohy.length },
         ]}
       />
 
-      <div className="mt-10 grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-7 grid grid-cols-1 gap-10 sm:mt-10 sm:gap-12 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section>
           <h2 className="text-[1.15rem] font-bold tracking-[-0.015em]">Zhrnutie hovoru</h2>
-          <p className="mt-0.5 mb-5 text-sm text-tlmena">Pripravil AI zapisovateľ priamo z hovoru.</p>
+          <p className="mt-0.5 mb-3.5 text-sm sm:mb-5 text-tlmena">Pripravil AI zapisovateľ priamo z hovoru.</p>
           <Zhrnutie h={h} />
           <Diktaty diktaty={h.diktaty} />
         </section>

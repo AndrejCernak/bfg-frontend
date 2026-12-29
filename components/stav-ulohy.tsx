@@ -88,7 +88,7 @@ export function StavUlohyMenu({ u }: { u: Uloha }) {
         aria-expanded={otvorene}
         aria-label={`Stav: ${u.stav}. Zmeniť stav úlohy ${u.nazov}`}
         onClick={() => setOtvorene(!otvorene)}
-        className="inline-flex items-center gap-1.5 rounded-full border border-linka-silna bg-white py-0.5 pr-1.5 pl-2.5 text-sm font-normal whitespace-nowrap text-atrament transition-colors enabled:hover:border-petrol enabled:hover:bg-mata disabled:opacity-55"
+        className="relative inline-flex items-center gap-1.5 rounded-full border border-linka-silna bg-white py-0.5 pr-1.5 pl-2.5 text-sm before:absolute before:-inset-x-1 before:-inset-y-2 pointer-coarse:py-1.5 pointer-coarse:pr-2 pointer-coarse:pl-3 font-normal whitespace-nowrap text-atrament transition-colors enabled:hover:border-petrol enabled:hover:bg-mata disabled:opacity-55"
       >
         <span aria-hidden className={`size-2 rounded-full ${BODKA[u.stav]}`} />
         {u.stav}
@@ -104,7 +104,7 @@ export function StavUlohyMenu({ u }: { u: Uloha }) {
               aria-checked={stav === u.stav}
               aria-disabled={Boolean(dovod)}
               onClick={() => !dovod && prepni(stav)}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left outline-none ${dovod ? "cursor-not-allowed! text-tlmena" : "hover:bg-mata focus-visible:bg-mata"}`}
+              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left outline-none pointer-coarse:py-3 ${dovod ? "cursor-not-allowed! text-tlmena" : "hover:bg-mata focus-visible:bg-mata"}`}
             >
               <span aria-hidden className={`size-2 shrink-0 rounded-full ${BODKA[stav]} ${dovod ? "opacity-50" : ""}`} />
               <span className="flex-1">

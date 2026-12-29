@@ -7,9 +7,9 @@ import { hrefKlient } from "@/lib/cesty";
 import { sklon } from "@/lib/datum";
 import type { KlientRiadok } from "@/lib/klient";
 import { normalizuj } from "@/lib/text";
-import { Hladanie, Panel } from "./hladanie";
+import { Hladanie, Panel, Pocet } from "./hladanie";
 import { IkonaVpravo } from "./ikony";
-import { Prazdne, Stitok, zoznam } from "./ui";
+import { Prazdne, Stitok, spoj, zoznam } from "./ui";
 import { Vyber } from "./vyber";
 
 const STLPCE = "xl:grid-cols-[minmax(0,1fr)_9.5rem_3.5rem_4rem_4rem_4rem_9.5rem_1rem]";
@@ -22,7 +22,7 @@ function adresy(k: KlientRiadok) {
 }
 
 const PORADIE = [
-  { id: "kontakt", meno: "Podľa posledného kontaktu" },
+  { id: "kontakt", meno: "Podľa kontaktu" },
   { id: "meno", meno: "Podľa názvu" },
 ];
 
@@ -40,7 +40,12 @@ export function ZoznamKlientov({ klienti }: { klienti: KlientRiadok[] }) {
     <>
       <Panel>
         <Hladanie hodnota={hladat} zmen={setHladat} popis="Hľadať klienta, e-mail alebo IČO" />
-        <div className="w-full sm:w-72">
+        <div className="sm:hidden">
+          <Pocet>
+            {vysledok.length} {sklon(vysledok.length, "klient", "klienti", "klientov")}
+          </Pocet>
+        </div>
+        <div className="w-44 sm:w-48">
           <Vyber popis="Zoradiť" volby={PORADIE} hodnota={poradie} zmen={(p) => setPoradie(p as "kontakt" | "meno")} bezHladania oble />
         </div>
       </Panel>
@@ -71,9 +76,12 @@ export function ZoznamKlientov({ klienti }: { klienti: KlientRiadok[] }) {
                   <IkonaVpravo width={16} height={16} className="shrink-0 text-petrol xl:hidden" />
                 </span>
                 <span className="mt-1 block text-sm text-tlmena xl:hidden">
-                  {k.aktivne > 0 && `${k.aktivne} ${sklon(k.aktivne, "aktívna úloha", "aktívne úlohy", "aktívnych úloh")} · `}
-                  {k.hovory} {sklon(k.hovory, "hovor", "hovory", "hovorov")} · {k.emaily} {sklon(k.emaily, "e-mail", "e-maily", "e-mailov")} · naposledy{" "}
-                  {k.poslednyKontakt}
+                  {spoj([
+                    k.aktivne > 0 && `${k.aktivne} ${sklon(k.aktivne, "aktívna úloha", "aktívne úlohy", "aktívnych úloh")}`,
+                    k.hovory > 0 && `${k.hovory} ${sklon(k.hovory, "hovor", "hovory", "hovorov")}`,
+                    k.emaily > 0 && `${k.emaily} ${sklon(k.emaily, "e-mail", "e-maily", "e-mailov")}`,
+                    `naposledy ${k.poslednyKontakt}`,
+                  ])}
                 </span>
                 <span className="hidden xl:contents">
                   <span className="truncate text-[0.94rem] text-tlmena">{k.poradcovia.join(", ") || "–"}</span>

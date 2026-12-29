@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { FilterReportu, Stiahnut } from "@/components/filtre";
+import { Posuvne } from "@/components/posuvne";
 import { Hlavicka, Nacitavanie, Prazdne } from "@/components/ui";
 import { cas, datumKratko, dlzka, sklon } from "@/lib/datum";
 import { type FilterReportu as Filter, type Hodnota, ROZPISY, type TypStlpca, nacitajReport, obdobieText } from "@/lib/report";
@@ -26,6 +27,14 @@ function hodnota(h: Hodnota, typ: TypStlpca) {
   return h;
 }
 
+const prazdna = (h: Hodnota, typ: TypStlpca) => h === null || h === undefined || h === "" || (typ !== "text" && typ !== "datum" && !Number(h));
+
+// Vzhľad riadku tabuľky na mobile.
+const karta = "max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3.5";
+const nadpisKarty = "max-sm:col-span-2 max-sm:p-0 max-sm:text-left";
+const udajKarty =
+  "max-sm:min-w-0 max-sm:p-0 max-sm:text-left max-sm:wrap-anywhere max-sm:before:block max-sm:before:text-[0.8rem] max-sm:before:font-normal max-sm:before:text-tlmena max-sm:before:content-[attr(data-nazov)]";
+
 /** Na obrazovke stačí prvých tisíc riadkov, súbor obsahuje všetky. */
 const NAJVIAC = 1000;
 
@@ -39,20 +48,20 @@ async function Obsah({ searchParams }: { searchParams: PageProps<"/reporty">["se
 
   return (
     <>
-      <Hlavicka nadpis="Reporty" popis={ROZPISY.find((x) => x.id === r.rozpis)?.popis} akcie={n > 0 && <Stiahnut zaklad="/reporty/export" parametre={parametre} />} />
+      <Hlavicka nadpis="Reporty" pomoc={ROZPISY.find((x) => x.id === r.rozpis)?.popis} akcie={n > 0 && <Stiahnut zaklad="/reporty/export" parametre={parametre} />} />
 
-      <nav aria-label="Rozpis reportu" className="mb-6 flex gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-linka-silna)] [scrollbar-width:none]">
+      <Posuvne vybrane={r.rozpis} role="navigation" aria-label="Rozpis reportu" className="mb-5 gap-5 shadow-[inset_0_-1px_0_var(--color-linka-silna)] sm:mb-6 sm:gap-6">
         {ROZPISY.map((x) => (
           <Link
             key={x.id}
             href={`/reporty?${new URLSearchParams({ od: r.od, do: r.do, rozpis: x.id, ...(r.poradca && { poradca: r.poradca }), ...(r.osoba && { osoba: r.osoba }) })}`}
             aria-current={x.id === r.rozpis ? "page" : undefined}
-            className={`shrink-0 border-b-3 pb-2.5 whitespace-nowrap transition-colors ${x.id === r.rozpis ? "border-tyrkys font-bold" : "border-transparent text-tlmena hover:text-atrament"}`}
+            className={`shrink-0 border-b-3 pt-1 pb-2.5 whitespace-nowrap transition-colors ${x.id === r.rozpis ? "border-tyrkys font-bold" : "border-transparent text-tlmena hover:text-atrament"}`}
           >
             {x.nazov}
           </Link>
         ))}
-      </nav>
+      </Posuvne>
 
       <FilterReportu parametre={parametre} osoby={r.osoby} obdobia={r.obdobia} sOsobou={r.rozpis !== "klienti"} />
 
@@ -67,9 +76,10 @@ async function Obsah({ searchParams }: { searchParams: PageProps<"/reporty">["se
           <Prazdne>V tomto období tu nič nie je. Skúste dlhšie obdobie.</Prazdne>
         </div>
       ) : (
+        // Na mobile je z každého riadku karta: prvý stĺpec je nadpis, ostatné majú popis nad hodnotou.
         <div className="overflow-x-auto rounded-karta border border-linka-silna">
-          <table className="w-full border-collapse text-[0.94rem]">
-            <thead>
+          <table className="w-full border-collapse text-[0.94rem] max-sm:block">
+            <thead className="max-sm:hidden">
               <tr className="bg-antracit text-white">
                 {r.stlpce.map((s) => (
                   <th key={s.kluc} scope="col" className={`px-4 py-3 whitespace-nowrap ${vpravo(s.typ)}`}>
@@ -78,11 +88,15 @@ async function Obsah({ searchParams }: { searchParams: PageProps<"/reporty">["se
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {r.riadky.slice(0, NAJVIAC).map((x, i) => (
-                <tr key={i} className="border-b border-linka last:border-0 hover:bg-mata/60">
+                <tr key={i} className={`border-b border-linka last:border-0 hover:bg-mata/60 ${karta}`}>
                   {r.stlpce.map((s, j) => (
-                    <td key={s.kluc} className={`px-4 py-2.5 ${vpravo(s.typ)} ${s.typ === "text" ? "min-w-32" : "whitespace-nowrap"} ${j === 0 ? "font-bold" : ""}`}>
+                    <td
+                      key={s.kluc}
+                      data-nazov={s.nazov}
+                      className={`px-4 py-2.5 ${vpravo(s.typ)} ${s.typ === "text" ? "min-w-32" : "whitespace-nowrap"} ${j === 0 ? "font-bold" : ""} ${prazdna(x[s.kluc], s.typ) ? "max-sm:hidden" : j === 0 ? nadpisKarty : udajKarty}`}
+                    >
                       {hodnota(x[s.kluc], s.typ)}
                     </td>
                   ))}
@@ -90,10 +104,14 @@ async function Obsah({ searchParams }: { searchParams: PageProps<"/reporty">["se
               ))}
             </tbody>
             {Object.keys(r.sucty).length > 0 && (
-              <tfoot>
-                <tr className="border-t border-linka-silna bg-mata font-bold">
+              <tfoot className="max-sm:block">
+                <tr className={`border-t border-linka-silna bg-mata font-bold ${karta}`}>
                   {r.stlpce.map((s, i) => (
-                    <td key={s.kluc} className={`px-4 py-3 whitespace-nowrap ${vpravo(s.typ)}`}>
+                    <td
+                      key={s.kluc}
+                      data-nazov={s.nazov}
+                      className={`px-4 py-3 whitespace-nowrap ${vpravo(s.typ)} ${i === 0 ? nadpisKarty : s.kluc in r.sucty && !prazdna(r.sucty[s.kluc], s.typ) ? udajKarty : "max-sm:hidden"}`}
+                    >
                       {i === 0 ? "Spolu" : s.kluc in r.sucty ? hodnota(r.sucty[s.kluc], s.typ) : ""}
                     </td>
                   ))}

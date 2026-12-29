@@ -24,7 +24,7 @@ async function Obsah({ searchParams }: { searchParams: PageProps<"/ulohy">["sear
   const ulohy = await nacitajUlohy({ stav });
   return (
     <>
-      <Hlavicka nadpis="Úlohy" popis="Pripravuje ich AI z e-mailov a hovorov, pridať ich môže každý komukoľvek." akcie={<NovaUlohaTlacidlo />} />
+      <Hlavicka nadpis="Úlohy" akcieNaMobile="skryte" pomoc="Pripravuje ich AI z e-mailov a hovorov, pridať ich môže každý komukoľvek." akcie={<NovaUlohaTlacidlo />} />
       <Nastenka key={stav} ulohy={ulohy} stav={stav} />
     </>
   );

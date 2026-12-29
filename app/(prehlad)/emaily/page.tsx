@@ -18,7 +18,7 @@ export default function EmailyStranka({ searchParams }: PageProps<"/emaily">) {
 }
 
 const ZALOZKY: { stav: StavEmailov; nazov: string; href: string }[] = [
-  { stav: "zaradene", nazov: "Podľa klientov", href: "/emaily" },
+  { stav: "zaradene", nazov: "Zaradené", href: "/emaily" },
   { stav: "nezaradene", nazov: "Nezaradené", href: "/emaily?stav=nezaradene" },
   { stav: "skryte", nazov: "Skryté", href: "/emaily?stav=skryte" },
 ];
@@ -34,18 +34,17 @@ async function Obsah({ searchParams }: { searchParams: PageProps<"/emaily">["sea
         popis={
           stav === "nezaradene"
             ? "Odosielateľa týchto e-mailov zatiaľ nepoznáme. Otvorte e-mail a vyberte klienta, adresa sa môže zapamätať."
-            : stav === "skryte"
-              ? "E-maily, ktoré nepatria žiadnemu klientovi."
-              : "E-maily z firemnej schránky, zaradené podľa odosielateľa."
+            : stav === "skryte" && "E-maily, ktoré nepatria žiadnemu klientovi."
         }
+        pomoc={stav === "zaradene" && "E-maily z firemnej schránky, zaradené podľa odosielateľa."}
       />
-      <nav aria-label="Zaradenie e-mailov" className="mb-5 flex w-fit max-w-full overflow-x-auto rounded-full bg-mata p-1">
+      <nav aria-label="Zaradenie e-mailov" className="mb-4 flex rounded-full bg-mata p-1 sm:mb-5 sm:w-fit">
         {ZALOZKY.map((z) => (
           <Link
             key={z.stav}
             href={z.href}
             aria-current={z.stav === stav ? "page" : undefined}
-            className={`rounded-full px-4 py-1.5 text-[0.94rem] whitespace-nowrap transition-colors ${z.stav === stav ? "bg-antracit font-bold text-white" : "text-tlmena hover:text-atrament"}`}
+            className={`rounded-full px-4 py-1.5 text-center text-[0.94rem] whitespace-nowrap transition-colors pointer-coarse:py-2 max-sm:flex-auto max-sm:px-2.5 ${z.stav === stav ? "bg-antracit font-bold text-white" : "text-tlmena hover:text-atrament"}`}
           >
             {z.nazov}
             {z.stav === "nezaradene" && ja.nezaradene > 0 && (

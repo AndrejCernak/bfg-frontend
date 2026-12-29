@@ -68,9 +68,9 @@ export function OknaWebu({ ja, children }: { ja: Promise<Ja>; children: ReactNod
             {otvorene.typ === "nova" && <OknoNovejUlohy navrh={otvorene.navrh} zavri={zavri} />}
           </Suspense>
         )}
-        <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-5">
+        <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-5 lg:bottom-6">
           {oznamenie && (
-            <p key={oznamenie.n} className="flex animate-okno items-center gap-2.5 rounded-full bg-antracit py-3 pr-6 pl-4 font-bold text-white shadow-[0_12px_32px_rgb(11_26_29/0.3)]">
+            <p key={oznamenie.n} className="flex animate-okno items-center gap-2.5 rounded-3xl bg-antracit py-3 pr-6 pl-4 leading-snug font-bold text-white shadow-[0_12px_32px_rgb(11_26_29/0.3)]">
               {oznamenie.chyba ? <IkonaZavriet className="shrink-0 text-tyrkys" /> : <IkonaHotovo className="shrink-0 text-tyrkys" />}
               {oznamenie.text}
             </p>

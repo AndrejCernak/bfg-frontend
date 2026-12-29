@@ -68,7 +68,7 @@ export function ZaradenieEmailu({ e }: { e: EmailDetail }) {
   ];
 
   return (
-    <section className="rounded-karta bg-mata p-5 sm:p-6">
+    <section className="rounded-karta bg-mata p-4 sm:p-6">
       <h2 className="text-[1.15rem] font-bold tracking-[-0.015em]">{menit ? "Zmeniť klienta" : "Ku komu e-mail patrí?"}</h2>
       {e.navrh && !menit && (
         <p className="mt-1 text-[0.94rem] text-tlmena">
@@ -93,9 +93,9 @@ export function ZaradenieEmailu({ e }: { e: EmailDetail }) {
             <legend className={popisPola}>Čo si zapamätať nabudúce</legend>
             <div className="space-y-1.5">
               {moznosti.map((m) => (
-                <label key={m.v} className="flex cursor-pointer items-start gap-2.5">
-                  <input type="radio" name={`${id}-z`} checked={zapamatat === m.v} onChange={() => setZapamatat(m.v)} className="mt-1.5 accent-petrol" />
-                  <span className="min-w-0 break-words">{m.text}</span>
+                <label key={m.v} className="flex cursor-pointer items-start gap-2.5 pointer-coarse:py-1.5">
+                  <input type="radio" name={`${id}-z`} checked={zapamatat === m.v} onChange={() => setZapamatat(m.v)} className="mt-1 size-4.5 shrink-0 accent-petrol" />
+                  <span className="min-w-0 wrap-anywhere">{m.text}</span>
                 </label>
               ))}
             </div>
