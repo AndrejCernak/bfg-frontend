@@ -1,11 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { teraz } from "@/lib/datum";
-import { SESSION_COOKIE, prihlasFrappe, zapis } from "@/lib/frappe";
+import { prihlasFrappe, ulozRelaciu, zapis } from "@/lib/frappe";
 import type { UdajeKlienta } from "@/lib/klient";
 import { type RawUloha, type StavUlohy, type Uloha, naUlohu } from "@/lib/ulohy";
 
@@ -27,13 +26,7 @@ export async function prihlasit(_stav: StavPrihlasenia, formData: FormData): Pro
   const vysledok = await prihlasFrappe(email, heslo);
   if ("chyba" in vysledok) return { chyba: vysledok.chyba, email };
 
-  (await cookies()).set(SESSION_COOKIE, vysledok.token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  await ulozRelaciu(vysledok.token);
   redirect(navrat(formData.get("kam")));
 }
 

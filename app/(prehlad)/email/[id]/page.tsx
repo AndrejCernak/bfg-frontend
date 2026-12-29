@@ -38,7 +38,13 @@ async function Obsah({ params }: { params: PageProps<"/email/[id]">["params"] })
             <dl className="grid grid-cols-[5rem_1fr] gap-y-1 border-b border-linka pb-4 text-[0.94rem]">
               <dt className="text-tlmena">Od</dt>
               <dd className="break-words">{e.od}</dd>
-              <dt className="text-tlmena">Prijatý</dt>
+              {e.odoslany && (
+                <>
+                  <dt className="text-tlmena">Komu</dt>
+                  <dd className="break-words">{e.komu}</dd>
+                </>
+              )}
+              <dt className="text-tlmena">{e.odoslany ? "Odoslaný" : "Prijatý"}</dt>
               <dd>{e.datum}</dd>
             </dl>
             <div className="mt-6 max-w-[68ch] leading-relaxed break-words whitespace-pre-line">{e.text}</div>

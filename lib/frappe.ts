@@ -83,6 +83,23 @@ export async function nacitaj<T>(metoda: string, data: Record<string, unknown> =
   throw new Error(`Frappe ${metoda}: HTTP ${o.status} ${o.chyba}`);
 }
 
+/** Súbor z Frappe (nie JSON) v mene prihláseného. */
+export async function stiahni(metoda: string, data: Record<string, unknown>): Promise<Uint8Array<ArrayBuffer> | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const res = await fetch(`${frappeUrl()}/api/method/${metoda}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...data, prehlad_token: token }),
+      cache: "no-store",
+    });
+    return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Zmena údajov v mene prihláseného. Chybu vráti ako text pre používateľa. */
 export async function zapis<T>(metoda: string, data: Record<string, unknown>): Promise<Odpoved<T>> {
   const cudzi = cudziToken.getStore();
@@ -92,6 +109,17 @@ export async function zapis<T>(metoda: string, data: Record<string, unknown>): P
 }
 
 // ---------- Prihlásenie ----------
+
+/** Zapamätá prihlásenie v prehliadači. */
+export async function ulozRelaciu(token: string): Promise<void> {
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+}
 
 type Prihlasenie = { ok: boolean; token?: string; meno?: string; chyba?: string; cez_frappe?: boolean };
 

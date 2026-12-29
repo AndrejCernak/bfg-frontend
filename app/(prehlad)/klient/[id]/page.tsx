@@ -51,7 +51,7 @@ function naRiadok(p: Polozka, k: KlientDetail): RiadokOsi {
         ...spolu,
         typ: "email",
         nazov: p.predmet,
-        meta: [`od ${p.od}`, p.ulohy.length > 0 && pocet(p.ulohy.length, "úloha", "úlohy", "úloh")].filter(Boolean).join(" · "),
+        meta: [p.odoslany ? `odoslal(a) ${p.od}` : `od ${p.od}`, p.ulohy.length > 0 && pocet(p.ulohy.length, "úloha", "úlohy", "úloh")].filter(Boolean).join(" · "),
         href: hrefEmail(p.id),
       };
     case "uloha":

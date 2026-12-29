@@ -24,7 +24,9 @@ export type CielCasu = {
   hotova?: boolean;
 };
 
-const RYCHLE = [15, 30, 45, 60, 90, 120, 180, 240];
+/** Čas sa pridáva po šiestich minútach (desatina hodiny). Napísať sa dá aj iný. */
+const KROK = 6;
+const RYCHLE = [6, 12, 18, 24, 30, 60, 90, 120];
 const PODLA_TYPU = { uloha: "na úlohe", email: "na e-maile", hovor: "k hovoru" } as const;
 
 const posunDen = (den: string, o: number) => {
@@ -64,7 +66,11 @@ export function OknoCasu({ ciel, zavri }: { ciel: CielCasu; zavri: () => void })
   }, [klient, maCiel]);
 
   const minuty = naMinuty(text) ?? 0;
-  const pridaj = (o: number) => setText(trvanie(Math.min(720, Math.max(5, (minuty || 0) + o))));
+  // Na najbližší násobok šiestich v danom smere: 30 → 36, ale aj 45 → 48.
+  const posun = (smer: 1 | -1) => {
+    const krokov = smer === 1 ? Math.floor(minuty / KROK) + 1 : Math.ceil(minuty / KROK) - 1;
+    setText(trvanie(Math.min(720, Math.max(KROK, krokov * KROK))));
+  };
   const i = praca.indexOf(":");
   const vybranaPraca = i > 0 ? { typ: praca.slice(0, i) as "uloha" | "email" | "hovor", id: praca.slice(i + 1) } : null;
   const cielZapisu = pevny ?? vybranaPraca;
@@ -145,7 +151,7 @@ export function OknoCasu({ ciel, zavri }: { ciel: CielCasu; zavri: () => void })
           <fieldset>
             <legend className={popisPola}>Koľko času</legend>
             <div className="flex items-center gap-3 rounded-karta bg-mata p-3">
-              <button type="button" onClick={() => pridaj(-15)} aria-label="O 15 minút menej" className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-petrol transition-colors hover:bg-tyrkys hover:text-antracit">
+              <button type="button" onClick={() => posun(-1)} aria-label="O 6 minút menej" className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-petrol transition-colors hover:bg-tyrkys hover:text-antracit">
                 <IkonaMinus />
               </button>
               <input
@@ -158,7 +164,7 @@ export function OknoCasu({ ciel, zavri }: { ciel: CielCasu; zavri: () => void })
                 autoComplete="off"
                 className="w-full min-w-0 rounded-xl bg-transparent py-1 text-center text-[1.9rem] leading-tight font-bold tracking-[-0.02em] outline-none focus:bg-white focus:ring-3 focus:ring-tyrkys/40"
               />
-              <button type="button" onClick={() => pridaj(15)} aria-label="O 15 minút viac" className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-petrol transition-colors hover:bg-tyrkys hover:text-antracit">
+              <button type="button" onClick={() => posun(1)} aria-label="O 6 minút viac" className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-petrol transition-colors hover:bg-tyrkys hover:text-antracit">
                 <IkonaPlus />
               </button>
             </div>

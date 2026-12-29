@@ -10,6 +10,7 @@ Riadok „# @vloz subor.py“ v skripte nahradí obsahom súboru. Nasadenie sa d
 import base64, json, pathlib, sys
 
 TU = pathlib.Path(__file__).parent
+LEN_SERVERY = ("web_prijem", "web_diktat")  # volá ich n8n a server hovorov so svojím API kľúčom
 
 
 def rozbal(nazov, vlozene=None):
@@ -28,7 +29,7 @@ def rozbal(nazov, vlozene=None):
 
 if __name__ == "__main__":
     site = sys.argv[1] if len(sys.argv) > 1 else sys.exit("Zadajte site, napr. dev1.babylogroup.com")
-    skripty = [{"name": f"Prehľad – {p.stem}", "script_type": "API", "api_method": p.stem, "allow_guest": 0 if p.stem == "web_prijem" else 1, "script": rozbal(p.name)}
+    skripty = [{"name": f"Prehľad – {p.stem}", "script_type": "API", "api_method": p.stem, "allow_guest": 0 if p.stem in LEN_SERVERY else 1, "script": rozbal(p.name)}
                for p in sorted(TU.glob("web_*.py"))]
     for subor, meno, udalost in (("udalost_novy_klient.py", "Prehľad – nový klient z appky", "After Insert"),
                                  ("udalost_premenovany_klient.py", "Prehľad – premenovaný klient", "After Rename")):

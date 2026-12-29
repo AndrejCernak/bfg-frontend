@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Diktaty } from "@/components/diktaty";
 import { Cisla, Hlavicka, Nacitavanie } from "@/components/ui";
 import { CasZaznamu, UlohyZoZdroja } from "@/components/ulohy-zo-zdroja";
 import { dekoduj, hrefKlient } from "@/lib/cesty";
@@ -94,6 +95,7 @@ async function Obsah({ params }: { params: PageProps<"/klient/[id]/hovor/[hovor]
           <h2 className="text-[1.15rem] font-bold tracking-[-0.015em]">Zhrnutie hovoru</h2>
           <p className="mt-0.5 mb-5 text-sm text-tlmena">Pripravil AI zapisovateľ priamo z hovoru.</p>
           <Zhrnutie h={h} />
+          <Diktaty diktaty={h.diktaty} />
         </section>
         <aside className="space-y-10">
           <UlohyZoZdroja ulohy={h.ulohy} zdroj={zdroj} />

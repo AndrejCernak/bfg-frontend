@@ -13,7 +13,7 @@
 
 akcia = param("akcia", "detail")
 mid = param("id")
-if not mid or not sql("""select name from `tabCommunication` where name = %(m)s and communication_medium = 'Email' and sent_or_received = 'Received'""", {"m": mid}):
+if not mid or not sql("""select name from `tabCommunication` where name = %(m)s and communication_medium = 'Email' and (sent_or_received = 'Received' or ifnull(prehlad_stav, '') != '')""", {"m": mid}):
     frappe.throw("E-mail neexistuje.", frappe.DoesNotExistError)
 
 

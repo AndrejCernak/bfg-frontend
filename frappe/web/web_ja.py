@@ -45,8 +45,6 @@ elif akcia == "tim":
     }
 
 elif akcia == "uloz_tim":
-    if CEZ_CLAUDE:
-        frappe.throw("Zodpovednosti sa dajú meniť len na webe.", frappe.PermissionError)
     pid = param("poradca")
     if pid not in PORADCOVIA:
         frappe.throw("Poradca neexistuje.")

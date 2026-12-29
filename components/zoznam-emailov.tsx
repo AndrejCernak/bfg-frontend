@@ -22,7 +22,7 @@ export function ZoznamEmailov({ emaily, stav }: { emaily: EmailRiadok[]; stav: S
   const vysledok = useMemo(() => {
     const q = normalizuj(hladat.trim());
     if (!q) return emaily;
-    return emaily.filter((e) => normalizuj(`${e.klient} ${e.od} ${e.predmet} ${e.uryvok}`).includes(q));
+    return emaily.filter((e) => normalizuj(`${e.klient} ${e.od} ${e.komu} ${e.odoslany ? "odoslaný" : ""} ${e.predmet} ${e.uryvok}`).includes(q));
   }, [emaily, hladat]);
 
   return (
@@ -51,7 +51,8 @@ export function ZoznamEmailov({ emaily, stav }: { emaily: EmailRiadok[]; stav: S
                   <span className="block xl:hidden">
                     <span className="block font-bold">{e.predmet}</span>
                     <span className="mt-0.5 block text-sm text-tlmena">
-                      {e.klient || e.od} · {e.den} {e.cas}
+                      {e.klient || e.od} · {e.odoslany && "odoslaný · "}
+                      {e.den} {e.cas}
                       {stav === "nezaradene" && e.navrh && ` · asi ${e.navrh}`}
                     </span>
                   </span>
@@ -61,7 +62,7 @@ export function ZoznamEmailov({ emaily, stav }: { emaily: EmailRiadok[]; stav: S
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate">{e.klient || e.od}</span>
-                      {e.klient && <span className="block truncate text-sm text-tlmena">{e.od}</span>}
+                      {e.klient && <span className="block truncate text-sm text-tlmena">{e.odoslany ? `Odoslal(a) ${e.od}` : e.od}</span>}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-bold">{e.predmet}</span>

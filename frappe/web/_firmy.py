@@ -99,12 +99,13 @@ def firma_mailu(mid):
 
 
 def nacitaj_emaily(kde="", parametre=None, limit=1000, dlzka=1500):
-    """E-maily so zistenou firmou (firma je None, ak e-mail zatiaľ nie je zaradený)."""
+    """E-maily so zistenou firmou (firma je None, ak e-mail zatiaľ nie je zaradený).
+    Z odoslaných len tie, ktoré uložil web_prijem (majú prehlad_stav), nie systémové správy Frappe."""
     riadky = sql(
         """select c.name, c.subject, c.sender, c.communication_date as datum, left(c.content, """ + str(int(dlzka)) + """) as obsah,
-                  c.prehlad_stav, c.prehlad_sposob, c.prehlad_navrh
+                  c.prehlad_stav, c.prehlad_sposob, c.prehlad_navrh, c.sent_or_received as smer, c.recipients
            from `tabCommunication` c
-           where c.communication_medium = 'Email' and c.sent_or_received = 'Received' """ + kde + """
+           where c.communication_medium = 'Email' and (c.sent_or_received = 'Received' or ifnull(c.prehlad_stav, '') != '') """ + kde + """
            order by c.communication_date desc limit """ + str(int(limit)),
         parametre,
     )
@@ -128,6 +129,8 @@ def nacitaj_emaily(kde="", parametre=None, limit=1000, dlzka=1500):
             "firma": firma.get(r.name),
             "predmet": r.subject or "",
             "odosielatel": r.sender or "",
+            "odoslany": r.smer == "Sent",
+            "komu": (r.recipients or "") if r.smer == "Sent" else "",
             "datum": cas(r.datum),
             "obsah": r.obsah or "",
             "stav": r.prehlad_stav or "",

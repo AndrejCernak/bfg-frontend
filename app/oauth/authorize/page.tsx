@@ -44,8 +44,8 @@ async function Obsah({ searchParams }: { searchParams: PageProps<"/oauth/authori
       <ul className="mt-6 space-y-2.5">
         {[
           "uvidí klientov, úlohy, e-maily, zhrnutia hovorov, výkazy a reporty",
-          "bude môcť vytvárať a meniť úlohy, zapisovať váš čas a zaraďovať e-maily",
-          "nič nezmaže",
+          "bude môcť vytvárať a meniť úlohy a klientov, zapisovať váš čas a zaraďovať e-maily",
+          "bude môcť zmazať zápis času, úlohu bez zapísaného času a prázdneho klienta, vždy až po vašom súhlase",
         ].map((x) => (
           <li key={x} className="relative pl-5 before:absolute before:top-[0.55em] before:left-0 before:size-2 before:rounded-[2px] before:bg-tyrkys">
             {x}

@@ -45,13 +45,23 @@ DOCTYPY = [
         pole("stary_zaznam", "Pôvodný záznam z Trella", read_only=1, search_index=1),
     ]),
     dict(name="Web relacia", autoname="hash", permissions=[{"role": "System Manager", "read": 1, "delete": 1}], sort_field="creation", fields=[
-        pole("typ", "Typ", "Select", options="web\nclaude\nclaude-obnova\nclaude-kod\npokus", reqd=1, in_list_view=1),
+        pole("typ", "Typ", "Select", options="web\nclaude\nclaude-obnova\nclaude-kod\nappka-kod\nqr\npokus", reqd=1, in_list_view=1),
         pole("email", "E-mail", in_list_view=1, search_index=1),
         pole("token_hash", "Odtlačok tokenu", read_only=1, search_index=1),
         pole("plati_do", "Platí do", "Datetime", in_list_view=1),
         pole("naposledy", "Naposledy", "Datetime"),
         pole("aplikacia", "Aplikácia", in_list_view=1),
         pole("udaje", "Údaje", "Small Text"),
+    ]),
+    dict(name="Diktat", autoname="DIKTAT-.#####", title_field="poradca", permissions=SM, sort_field="creation", fields=[
+        pole("hovor", "Hovor (Dennik hovorov)", in_list_view=1, search_index=1),
+        pole("poradca", "Nadiktoval (Poradca)", in_list_view=1, in_standard_filter=1),
+        pole("stav", "Stav", "Select", options="Spracúva sa\nHotové\nBez reči\nChyba", default="Spracúva sa", in_list_view=1, in_standard_filter=1),
+        pole("sekundy", "Dĺžka (s)", "Int", in_list_view=1),
+        pole("prepis", "Prepis", "Long Text"),
+        pole("nahravka", "Nahrávka (File)", read_only=1),
+        pole("spracovany", "Úlohy vytvorené", "Check", read_only=1),
+        pole("kluc", "Kľúč z appky (proti zdvojeniu)", read_only=1, search_index=1),
     ]),
 ]
 
@@ -72,9 +82,13 @@ def doctypy():
             nove = [f for f in d["fields"] if f["fieldname"] not in mam]
             for f in nove:
                 doc.append("fields", f)
-            if nove:
+            moznosti = {f["fieldname"]: f["options"] for f in d["fields"] if f["fieldtype"] == "Select"}
+            ine = [f for f in doc.fields if f.fieldname in moznosti and f.options != moznosti[f.fieldname]]
+            for f in ine:
+                f.options = moznosti[f.fieldname]
+            if nove or ine:
                 doc.save(ignore_permissions=True)
-                print("DocType doplnený:", d["name"], [f["fieldname"] for f in nove])
+                print("DocType doplnený:", d["name"], [f["fieldname"] for f in nove], "možnosti:", [f.fieldname for f in ine])
             continue
         frappe.get_doc({"doctype": "DocType", "module": "Custom", "custom": 1, **d}).insert(ignore_permissions=True)
         print("DocType vytvorený:", d["name"])

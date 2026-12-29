@@ -77,7 +77,7 @@ export function PrepojenieClaude({ adresa, prepojenia }: { adresa: string; prepo
     <section>
       <h2 className={nadpis}>Prepojenie s Claude</h2>
       <p className="mt-1 mb-4 max-w-[62ch] text-tlmena">
-        V Claude potom napíšete napríklad „sprav report za január podľa klientov“ alebo „vytvor úlohu pre Daňový úrad, rieši Test Poradca“. Zmazať sa cez Claude nedá nič.
+        V Claude potom napíšete napríklad „sprav report za január podľa klientov“ alebo „vytvor úlohu pre Daňový úrad, rieši Test Poradca“. Vie všetko, čo tento web: aj upraviť klientov a zodpovednosti a opraviť či zmazať zápis. Pred zmazaním sa vždy opýta.
       </p>
       <ol className="space-y-3">
         {[

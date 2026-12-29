@@ -5,6 +5,7 @@
 #   akcia=vytvor  nazov, popis, klient, riesitel, termin, email | hovor (nepovinný zdroj)
 #   akcia=uprav   id + ktorékoľvek z: nazov, popis, klient, riesitel, termin (len aktívna úloha)
 #   akcia=stav    id, stav = Aktívna | Dokončená | Zrušená (zrušiť sa dá, len kým na úlohe nie je zapísaný čas)
+#   akcia=zmaz    id (len úloha bez zapísaného času; vedenie, kto ju vytvoril, alebo kto ju rieši)
 #
 # Každý poradca vidí všetky úlohy a môže ich vytvoriť či prideliť komukoľvek.
 
@@ -116,6 +117,17 @@ elif akcia == "uprav":
 
 elif akcia == "stav":
     vysledok = zmen_stav_ulohy(param("id"), param("stav"))
+
+elif akcia == "zmaz":
+    u = jedna_uloha(param("id"))
+    if u["minuty"] > 0:
+        frappe.throw("Na úlohe je zapísaný čas (" + trvanie_text(u["minuty"]) + "), preto sa nedá zmazať. Dá sa len dokončiť.")
+    vytvoril = frappe.db.get_value("Uloha", u["id"], "vytvoril")
+    if not JA["vedenie"] and vytvoril != JA["email"] and not (JA["poradca"] and u["riesitel"] == JA["poradca"]):
+        frappe.throw("Zmazať môžete len úlohu, ktorú ste vytvorili alebo riešite. Ostatné zmaže vedenie.")
+    # Frappe si zmazaný záznam odloží do Deleted Document, odkiaľ ho správca vie obnoviť.
+    frappe.delete_doc("Uloha", u["id"], ignore_permissions=True)
+    vysledok = {"zmazane": u["id"], "nazov": u["nazov"]}
 
 else:
     frappe.throw("Neznáma akcia: " + akcia)

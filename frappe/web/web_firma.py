@@ -2,6 +2,7 @@
 #
 #   akcia=udaje  id (nepovinné)  → údaje na úpravu + ľudia z appky, ktorých možno priradiť
 #   akcia=uloz   id (prázdne = nový klient), nazov, kontext, identifikatory [{typ, hodnota}], osoby [Klient]
+#   akcia=zmaz   id (len vedenie a len klient, pri ktorom ešte nič nie je)
 #
 # Po uložení sa hneď zaradia čakajúce e-maily, ktoré podľa nových údajov ku klientovi patria.
 
@@ -143,6 +144,30 @@ elif akcia == "uloz":
         if r.email:
             FIRMA_EMAILU[r.email] = d.name
     vysledok = {"id": d.name, "spojene": spojene, "zaradene": zarad_cakajuce()}
+
+elif akcia == "zmaz":
+    if not JA["vedenie"]:
+        frappe.throw("Klienta môže zmazať len vedenie.", frappe.PermissionError)
+    if not fid:
+        frappe.throw("Vyberte klienta.")
+
+    def pocet(dotaz):
+        return int(sql(dotaz, {"f": fid})[0].n or 0)
+
+    zostava = [
+        nazov + " (" + str(n) + ")"
+        for nazov, n in (
+            ("ľudia z appky", pocet("""select count(*) as n from `tabFirma osoba` where parent = %(f)s""")),
+            ("úlohy", pocet("""select count(*) as n from `tabUloha` where firma = %(f)s""")),
+            ("zapísaný čas", pocet("""select count(*) as n from `tabVykaz casu` where firma = %(f)s""")),
+            ("e-maily", pocet("""select count(*) as n from `tabCommunication Link` where parenttype = 'Communication' and link_doctype = 'Firma' and link_name = %(f)s""")),
+        )
+        if n
+    ]
+    if zostava:
+        frappe.throw("Klient „" + nazov_firmy(fid) + "“ sa nedá zmazať, patria k nemu: " + ", ".join(zostava) + ".")
+    frappe.delete_doc("Firma", fid, ignore_permissions=True)
+    vysledok = {"zmazane": fid, "nazov": nazov_firmy(fid)}
 
 else:
     frappe.throw("Neznáma akcia: " + akcia)

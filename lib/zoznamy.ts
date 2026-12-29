@@ -30,6 +30,9 @@ export type EmailRiadok = {
   href: string;
   klient: string;
   od: string;
+  /** Prázdne pri prijatom e-maile, inak adresy, na ktoré ho poradca poslal. */
+  komu: string;
+  odoslany: boolean;
   navrh: string;
   den: string;
   cas: string;
@@ -73,6 +76,8 @@ export async function nacitajEmaily(stav: StavEmailov): Promise<EmailRiadok[]> {
       href: hrefEmail(e.id),
       klient: e.klient_nazov,
       od: e.odosielatel,
+      komu: e.komu,
+      odoslany: e.odoslany,
       navrh: e.navrh_nazov,
       den: denStlpec(e.datum, dnes),
       cas: cas(e.datum),
@@ -86,6 +91,8 @@ export type EmailDetail = {
   id: string;
   predmet: string;
   od: string;
+  komu: string;
+  odoslany: boolean;
   datum: string;
   text: string;
   klientId: string;
@@ -117,6 +124,8 @@ export async function nacitajEmail(id: string): Promise<EmailDetail> {
     id: e.id,
     predmet: e.predmet || "(bez predmetu)",
     od: e.odosielatel,
+    komu: e.komu,
+    odoslany: e.odoslany,
     datum: datumACas(e.datum),
     text: htmlNaText(e.obsah),
     klientId: e.firma ?? "",

@@ -4,6 +4,7 @@
 # @vloz _pomocne.py
 # @vloz _prihlaseny.py
 # @vloz _firmy.py
+# @vloz _diktaty.py
 
 typ = param("typ")
 klient = param("klient")
@@ -29,6 +30,9 @@ if typ == "hovory":
         polozky.append(h)
         if len(polozky) >= 500:
             break
+    diktaty = nacitaj_diktaty([h["id"] for h in polozky])
+    for h in polozky:
+        h["diktaty"] = diktaty.get(h["id"], [])
 
 elif typ == "emaily":
     stav = param("stav", "zaradene")

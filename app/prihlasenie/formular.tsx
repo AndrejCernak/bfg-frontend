@@ -27,6 +27,9 @@ export function Formular() {
       {q.get("vyprsalo") === "1" && !stav.chyba && (
         <p className="rounded-xl bg-mata px-4 py-3 text-[0.94rem]">Vaše prihlásenie vypršalo. Prihláste sa, prosím, znova.</p>
       )}
+      {q.get("odkaz") === "neplati" && !stav.chyba && (
+        <p className="rounded-xl bg-mata px-4 py-3 text-[0.94rem]">Odkaz z appky už neplatí. Otvorte systém z appky znova, alebo sa prihláste tu.</p>
+      )}
       <input type="hidden" name="kam" value={q.get("kam") ?? ""} />
       <div>
         <label htmlFor="email" className={popisPola}>

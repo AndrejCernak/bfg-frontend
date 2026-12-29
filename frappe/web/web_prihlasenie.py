@@ -3,6 +3,15 @@
 #   akcia=prihlas  email, heslo        → poradca, rovnaké heslo ako v mobilnej appke (overí ho bcservices.api.auth.login)
 #   akcia=relacia                      → vedenie: volajúci je prihlásený vo Frappe (cookie sid) a má rolu „Prehľad klientov“
 #   akcia=odhlas                       → zruší reláciu podľa prehlad_token
+#
+#   Z mobilnej appky (volá ju priamo appka, GET s hlavičkou X-Clerk-Authorization; overí ju bcservices.api.me.me):
+#   akcia=appka_kod                    → jednorazový kód, s ktorým appka otvorí web už prihlásený
+#   akcia=qr_potvrd  kod               → prihlási počítač, na ktorom je zobrazený QR kód
+#   Z webu:
+#   akcia=appka_vymen  kod             → token (kód platí 2 minúty a len raz)
+#   akcia=qr_novy                      → kod (ide do QR) a tajomstvo (nechá si ho prehliadač)
+#   akcia=qr_stav  tajomstvo           → caka | vyprsalo | token, keď ho poradca v appke potvrdil
+#
 #   akcia=kod      kod_hash, vyzva, presmerovanie, aplikacia, aplikacia_id → jednorazový kód pre Claude (treba reláciu webu)
 #   akcia=vymen    kod_hash, vyzva, presmerovanie, aplikacia_id → token pre Claude
 #   akcia=obnov    (prehlad_token = obnovovací token) aplikacia_id → nový token pre Claude
@@ -29,8 +38,12 @@ def nova_relacia(typ, email, dni=0, minuty=0, aplikacia="", udaje=""):
 
 
 def uprac():
-    for r in sql("""select name from `tabWeb relacia` where plati_do < %(n)s limit 200""", {"n": frappe.utils.now()}):
-        frappe.delete_doc("Web relacia", r.name, ignore_permissions=True, force=True, delete_permanently=True)
+    """Zmaže prepadnuté záznamy. Volá sa vždy ako prvé: keď práve upratuje aj niekto iný, nechá to naňho."""
+    try:
+        for r in sql("""select name from `tabWeb relacia` where plati_do < %(n)s limit 200 for update skip locked""", {"n": frappe.utils.now()}):
+            frappe.delete_doc("Web relacia", r.name, ignore_permissions=True, force=True, delete_permanently=True)
+    except Exception:
+        frappe.db.rollback()
 
 
 def tokeny_pre_claude(email, aplikacia, aplikacia_id):
@@ -39,6 +52,31 @@ def tokeny_pre_claude(email, aplikacia, aplikacia_id):
     obnova = nova_relacia("claude-obnova", email, dni=90, aplikacia=aplikacia, udaje=udaje)
     return {"ok": True, "token": pristup, "obnova": obnova, "platnost_s": 86400}
 
+
+def osoba_z_appky():
+    """Poradca prihlásený v mobilnej appke, ktorá toto volanie poslala."""
+    try:
+        r = frappe.call("bcservices.api.me.me") or {}
+    except Exception:
+        return None
+    osoba = zisti_osobu((r.get("advisor") or {}).get("email"))
+    return osoba if osoba and osoba["poradca"] else None
+
+
+def vyzdvihni(typ, token):
+    """Jednorazový záznam: nájde ho a hneď zmaže. Vráti e-mail."""
+    r = sql(
+        """select name, email from `tabWeb relacia` where token_hash = %(h)s and typ = %(t)s and plati_do > %(n)s limit 1 for update""",
+        {"h": frappe.utils.sha256_hash(token or "-"), "t": typ, "n": frappe.utils.now()},
+    )
+    if not r:
+        return None
+    frappe.delete_doc("Web relacia", r[0].name, ignore_permissions=True, force=True, delete_permanently=True)
+    return r[0].email
+
+
+NEPRIHLASENY_V_APPKE = {"ok": False, "chyba": "Do systému majú prístup len poradcovia prihlásení v appke."}
+QR_MINUTY = 2
 
 akcia = param("akcia")
 vysledok = {"ok": False, "chyba": "Neznáma akcia."}
@@ -82,6 +120,59 @@ elif akcia == "odhlas":
     if r:
         frappe.delete_doc("Web relacia", r.name, ignore_permissions=True, force=True, delete_permanently=True)
     vysledok = {"ok": True}
+
+elif akcia == "appka_kod":
+    osoba = osoba_z_appky()
+    if osoba:
+        vysledok = {"ok": True, "kod": nova_relacia("appka-kod", osoba["email"], minuty=2)}
+        frappe.db.commit()  # GET sa vo Frappe sám neuloží
+    else:
+        vysledok = NEPRIHLASENY_V_APPKE
+
+elif akcia == "appka_vymen":
+    osoba = zisti_osobu(vyzdvihni("appka-kod", param("kod")))
+    if osoba:
+        vysledok = {"ok": True, "token": nova_relacia("web", osoba["email"], dni=30), "meno": osoba["meno"]}
+    else:
+        vysledok = {"ok": False, "chyba": "Odkaz z appky už neplatí."}
+
+elif akcia == "qr_novy":
+    uprac()
+    if sql("""select count(*) as n from `tabWeb relacia` where typ = 'qr'""")[0].n >= 300:
+        vysledok = {"ok": False, "chyba": "Skúste to o pár minút."}
+    else:
+        kod = frappe.utils.generate_hash(length=32)
+        tajomstvo = nova_relacia("qr", "", minuty=QR_MINUTY, udaje=frappe.utils.sha256_hash(kod))
+        vysledok = {"ok": True, "kod": kod, "tajomstvo": tajomstvo, "plati_s": QR_MINUTY * 60}
+
+elif akcia == "qr_potvrd":
+    osoba = osoba_z_appky()
+    if not osoba:
+        vysledok = NEPRIHLASENY_V_APPKE
+    else:
+        r = sql(
+            """select name from `tabWeb relacia` where typ = 'qr' and udaje = %(k)s and ifnull(email, '') = '' and plati_do > %(n)s limit 1 for update""",
+            {"k": frappe.utils.sha256_hash(param("kod") or "-"), "n": frappe.utils.now()},
+        )
+        if r:
+            frappe.db.set_value("Web relacia", r[0].name, "email", osoba["email"], update_modified=False)
+            frappe.db.commit()
+            vysledok = {"ok": True}
+        else:
+            vysledok = {"ok": False, "chyba": "Kód už neplatí. Obnovte ho na počítači a naskenujte znova."}
+
+elif akcia == "qr_stav":
+    r = najdi_relaciu(param("tajomstvo"), ["qr"])
+    if not r:
+        vysledok = {"ok": False, "stav": "vyprsalo"}
+    elif not r.email:
+        vysledok = {"ok": False, "stav": "caka"}
+    else:
+        osoba = zisti_osobu(vyzdvihni("qr", param("tajomstvo")))
+        if osoba:
+            vysledok = {"ok": True, "token": nova_relacia("web", osoba["email"], dni=30), "meno": osoba["meno"]}
+        else:
+            vysledok = {"ok": False, "stav": "vyprsalo"}
 
 elif akcia == "kod":
     r = najdi_relaciu(TOKEN, ["web"])

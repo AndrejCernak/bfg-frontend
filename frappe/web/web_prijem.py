@@ -3,6 +3,10 @@
 #   akcia=sprava  zdroj = email | hovor, od, predmet, text, message_id, call_id
 #       Uloží e-mail, zistí klienta a vráti podklady pre AI: poradcov (za čo zodpovedajú), klienta s kontextom,
 #       a keď klienta nepozná, zoznam klientov, z ktorých môže AI vybrať.
+#       zdroj=hovor s call_id = DIKTAT-… je poznámka, ktorú poradca nadiktoval po hovore (vráti zdroj=diktat).
+#   akcia=odoslany  od, komu, predmet, text, message_id, datum ("2027-01-31 14:05:00", miestny čas)
+#       Uloží e-mail, ktorý poradca poslal klientovi zo svojej schránky. Klienta určuje príjemca. Úlohy z neho nevznikajú.
+#       Mail, ktorý nejde známemu klientovi (súkromný, kolegovi), sa neuloží vôbec.
 #   akcia=ulohy   zdroj, id, firma_id, firma_ista, ulohy = [{nazov, popis, riesitel_id, isty, termin}]
 #       Zapíše úlohy. Keď klienta určila AI a je si istá, e-mail zaradí, inak ho nechá v Nezaradených s návrhom.
 #
@@ -34,9 +38,46 @@ def oprav_diakritiku(text):
     return "\n".join(riadky)
 
 
+def uz_ma_ulohy(hovor):
+    """Hovor má úlohy od AI len raz. Ručne pridané a nadiktované sa nerátajú."""
+    return bool(hovor and frappe.db.exists("Uloha", {"hovor": hovor, "vytvoril": "ai", "vytvoril_meno": "AI z hovoru"}))
+
+
+def nacitaj_diktat(did):
+    d = sql("""select name, hovor, poradca, prepis, spracovany from `tabDiktat` where name = %(d)s limit 1""", {"d": did})
+    if not d:
+        frappe.throw("Poznámka neexistuje.", frappe.DoesNotExistError)
+    return d[0]
+
+
+def uloz_mail(polia, text, message_id, firma, ludia):
+    """Uloží e-mail a pripojí ho ku klientovi a k ľuďom, ktorých adresy poznáme. Nič neposiela."""
+    c = frappe.get_doc({
+        "doctype": "Communication",
+        "communication_type": "Communication",
+        "communication_medium": "Email",
+        "status": "Linked",
+        "content": "<p>" + esc(text).replace("\n", "<br>") + "</p>",
+    })
+    c.update(polia)
+    if message_id:
+        c.message_id = message_id
+    if firma:
+        c.append("timeline_links", {"link_doctype": "Firma", "link_name": firma})
+    for e in ludia:
+        for k in sql("""select name from `tabKlient` where lower(trim(email)) = %(e)s limit 1""", {"e": e}):
+            c.append("timeline_links", {"link_doctype": "Klient", "link_name": k.name})
+        if PORADCA_EMAILU.get(e):
+            c.append("timeline_links", {"link_doctype": "Poradca", "link_name": PORADCA_EMAILU.get(e)})
+    c.insert(ignore_permissions=True)
+    return c.name
+
+
 akcia = param("akcia")
 zdroj = param("zdroj")
-if zdroj not in ("email", "hovor"):
+if akcia == "sprava" and zdroj == "hovor" and param("call_id").startswith("DIKTAT-"):
+    zdroj = "diktat"
+if zdroj not in ("email", "hovor", "diktat") and akcia != "odoslany":
     frappe.throw("Neznámy zdroj správy: " + zdroj)
 
 if akcia == "sprava":
@@ -47,6 +88,7 @@ if akcia == "sprava":
     sposob = ""
     spracovany = False
     zid = ""
+    diktoval = ""
 
     if zdroj == "email":
         message_id = param("message_id")
@@ -60,30 +102,31 @@ if akcia == "sprava":
             firma = z[0]
             sposob = z[1]
             emaily = emaily_z(od)
-            c = frappe.get_doc({
-                "doctype": "Communication",
-                "communication_type": "Communication",
-                "communication_medium": "Email",
+            zid = uloz_mail({
                 "sent_or_received": "Received",
-                "status": "Linked",
                 "sender": emaily[0] if emaily else "",
                 "subject": predmet[:140],
-                "content": "<p>" + esc(text).replace("\n", "<br>") + "</p>",
                 "communication_date": frappe.utils.now(),
                 "prehlad_stav": "Zaradený" if firma else "Nezaradený",
                 "prehlad_sposob": sposob,
-            })
-            if message_id:
-                c.message_id = message_id
-            if firma:
-                c.append("timeline_links", {"link_doctype": "Firma", "link_name": firma})
-            for e in emaily:
-                for k in sql("""select name from `tabKlient` where lower(trim(email)) = %(e)s limit 1""", {"e": e}):
-                    c.append("timeline_links", {"link_doctype": "Klient", "link_name": k.name})
-                if PORADCA_EMAILU.get(e):
-                    c.append("timeline_links", {"link_doctype": "Poradca", "link_name": PORADCA_EMAILU.get(e)})
-            c.insert(ignore_permissions=True)
-            zid = c.name
+            }, text, message_id, firma, emaily)
+    elif zdroj == "diktat":
+        d = nacitaj_diktat(param("call_id"))
+        zid = d.name
+        spracovany = bool(d.spracovany)
+        diktoval = d.poradca
+        h = nacitaj_hovory("where name = %(h)s", {"h": d.hovor}, 1, True)
+        firma = h[0]["firma"] if h else None
+        meno = PORADCOVIA.get(d.poradca, d.poradca)
+        od = meno + " (poradca)"
+        predmet = "Poznámka poradcu po hovore" + (" s klientom " + nazov_firmy(firma) if firma else "")
+        text = (
+            "Toto si " + meno + " nadiktoval(a) hneď po hovore s klientom. Úlohy majú vzniknúť len z tejto poznámky:\n\n"
+            + str(d.prepis or "")[:12000]
+        )
+        zhrnutie = h[0]["zhrnutie"] if h and h[0]["ai_stav"] == "Hotové" else ""
+        if zhrnutie:
+            text = text + "\n\n---\nZhrnutie toho hovoru, len ako kontext. Úlohy z neho vznikajú zvlášť, preto ich nevytváraj znova:\n" + zhrnutie[:4000]
     else:
         zid = param("call_id")
         h = nacitaj_hovory("where name = %(h)s", {"h": zid}, 1) if zid else []
@@ -92,8 +135,7 @@ if akcia == "sprava":
         else:
             for e in emaily_z(od):
                 firma = firma or FIRMA_EMAILU.get(e)
-        # Hovor má úlohy len raz.
-        spracovany = bool(zid and frappe.db.exists("Uloha", {"hovor": zid}))
+        spracovany = uz_ma_ulohy(zid)
 
     kontexty = {}
     for r in sql("""select name, kontext from `tabFirma`"""):
@@ -104,12 +146,19 @@ if akcia == "sprava":
     zodpovednost = {}
     for r in sql("""select name, prehlad_zodpovednost from `tabPoradca`"""):
         zodpovednost[r.name] = (r.prehlad_zodpovednost or "").strip()
+    if diktoval in PORADCOVIA:
+        # Kto poznámku diktuje, hovorí najčastejšie o sebe. Kolegu vie spomenúť menom, preto dostane AI všetkých.
+        for p in PORADCOVIA:
+            zodpovednost[p] = zodpovednost.get(p) or "nemá zadané, prideľ len keď ho poznámka menuje"
+        zodpovednost[diktoval] = (
+            zodpovednost[diktoval] + ". TÚTO POZNÁMKU NADIKTOVAL: keď hovorí o sebe (ja, musím, pripravím, zavolám) alebo nepovie, kto to má urobiť, je to jeho úloha a isty=true"
+        )
 
     frappe.response["message"] = {
         "zdroj": zdroj, "id": zid, "od": od, "predmet": predmet, "text": text, "spracovany": spracovany,
         "firma": {"id": firma, "nazov": nazov_firmy(firma), "kontext": kontexty.get(firma, "")} if firma else None,
         # Klientov na výber dostane AI, len keď sa klient e-mailu nedá zistiť z adresy.
-        "firmy": [] if firma or zdroj == "hovor" else [
+        "firmy": [] if firma or zdroj != "email" else [
             {"id": f["id"], "nazov": f["nazov"], "kontext": kontexty.get(f["id"], ""), "udaje": identifikatory.get(f["id"], [])[:10]}
             for f in FIRMY.values()
         ],
@@ -118,9 +167,45 @@ if akcia == "sprava":
         ],
     }
 
+elif akcia == "odoslany":
+    message_id = param("message_id")
+    text = oprav_diakritiku(frappe.form_dict.get("text"))[:20000]
+    odosielatel = emaily_z(param("od"))[:1]
+    prijemcovia = []
+    for e in emaily_z(param("komu")):
+        if e not in PORADCA_EMAILU and e not in odosielatel and e not in prijemcovia:
+            prijemcovia.append(e)
+    existuje = sql("""select name from `tabCommunication` where message_id = %(m)s and communication_medium = 'Email' limit 1""", {"m": message_id}) if message_id else []
+    zid = existuje[0].name if existuje else ""
+    firma = firma_mailu(zid) if zid else None
+    if not zid:
+        for e in prijemcovia:
+            z = firma_podla_adresy(e)
+            if z[0]:
+                firma = z[0]
+                break
+        if firma:
+            odoslane = param("datum")
+            try:
+                odoslane = str(frappe.utils.get_datetime(odoslane))[:19] if odoslane else frappe.utils.now()
+            except Exception:
+                odoslane = frappe.utils.now()
+            zid = uloz_mail({
+                "sent_or_received": "Sent",
+                "sender": odosielatel[0] if odosielatel else "",
+                "recipients": ", ".join(prijemcovia),
+                "subject": (param("predmet") or "(bez predmetu)")[:140],
+                "communication_date": odoslane,
+                "prehlad_stav": "Zaradený",
+                "prehlad_sposob": "Podľa príjemcu",
+                "prehlad_spracovany": 1,
+            }, text, message_id, firma, odosielatel + prijemcovia)
+    frappe.response["message"] = {"ok": True, "ulozeny": bool(zid), "uz_ulozeny": bool(existuje), "id": zid, "klient": nazov_firmy(firma)}
+
 elif akcia == "ulohy":
     zid = param("id")
     firma = None
+    hovor = zid if zdroj == "hovor" else ""
     if zdroj == "email":
         r = sql("""select name, prehlad_spracovany, prehlad_stav from `tabCommunication` where name = %(m)s and communication_medium = 'Email' limit 1""", {"m": zid})
         if not r:
@@ -128,9 +213,13 @@ elif akcia == "ulohy":
         firma = firma_mailu(zid)
         hotovo = bool(r[0].prehlad_spracovany)
     else:
-        h = nacitaj_hovory("where name = %(h)s", {"h": zid}, 1) if zid else []
+        hotovo = uz_ma_ulohy(zid)
+        if zdroj == "diktat":
+            d = nacitaj_diktat(zid)
+            hotovo = bool(d.spracovany)
+            hovor = d.hovor
+        h = nacitaj_hovory("where name = %(h)s", {"h": hovor}, 1) if hovor else []
         firma = h[0]["firma"] if h else None
-        hotovo = bool(zid and frappe.db.exists("Uloha", {"hovor": zid}))
 
     vytvorene = []
     if not hotovo:
@@ -160,14 +249,16 @@ elif akcia == "ulohy":
                 "riesitel": riesitel if riesitel in PORADCOVIA and u.get("isty") else "",
                 "termin": termin,
                 "email": zid if zdroj == "email" else "",
-                "hovor": zid if zdroj == "hovor" else "",
+                "hovor": hovor,
                 "vytvoril": "ai",
-                "vytvoril_meno": "AI z e-mailu" if zdroj == "email" else "AI z hovoru",
+                "vytvoril_meno": {"email": "AI z e-mailu", "hovor": "AI z hovoru", "diktat": "AI z diktátu"}[zdroj],
             })
             d.insert(ignore_permissions=True)
             vytvorene.append(d.name)
         if zdroj == "email":
             frappe.db.set_value("Communication", zid, "prehlad_spracovany", 1)
+        elif zdroj == "diktat":
+            frappe.db.set_value("Diktat", zid, "spracovany", 1)
     frappe.response["message"] = {"ok": True, "id": zid, "klient": nazov_firmy(firma), "ulohy": vytvorene, "uz_spracovane": hotovo}
 
 else:

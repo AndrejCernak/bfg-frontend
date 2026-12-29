@@ -3,7 +3,7 @@ import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
 
-import { hrefEmail, hrefHovor, hrefKlient } from "./cesty";
+import { hrefEmail, hrefHovor, hrefKlient, hrefNahravka } from "./cesty";
 import { cas, datumACas, datumKratko, denStlpec, dlzka, kedy, mesiac, teraz } from "./datum";
 import { nacitaj } from "./frappe";
 import { prvaVeta } from "./text";
@@ -13,6 +13,9 @@ import { type RawUloha, type Uloha, naUlohu } from "./ulohy";
 // Klient = firma (doctype Firma). Patria k nej ľudia z mobilnej appky, e-mailové adresy, domény, IČO a kontext.
 
 // ---------- Údaje z Frappe (server skript web_klient) ----------
+
+/** Poznámka, ktorú poradca nadiktoval po hovore (doctype Diktat). */
+export type RawDiktat = { id: string; poradca_meno: string; stav: string; sekundy: number; prepis: string; nahravka: boolean; datum: string | null };
 
 export type RawHovor = {
   id: string;
@@ -28,6 +31,7 @@ export type RawHovor = {
   zhrnutie: string;
   datum: string | null;
   ucastnici: { meno: string; email: string }[];
+  diktaty?: RawDiktat[];
 };
 
 export type RawEmail = {
@@ -37,6 +41,9 @@ export type RawEmail = {
   obsah: string;
   datum: string | null;
   odosielatel: string;
+  /** Poslal ho poradca klientovi; `komu` sú adresy príjemcov. */
+  odoslany: boolean;
+  komu: string;
   stav: string;
   sposob: string;
   navrh: string;
@@ -84,6 +91,8 @@ export type ZapisKlienta = {
   popis: string;
 };
 
+export type Diktat = { id: string; poradca: string; cas: string; dlzka: string; stav: string; prepis: string; nahravka: string | null };
+
 export type PolozkaHovor = Zaklad & {
   typ: "hovor";
   nazov: string;
@@ -100,9 +109,10 @@ export type PolozkaHovor = Zaklad & {
   konferencia: boolean;
   aiStav: string;
   ulohy: Uloha[];
+  diktaty: Diktat[];
 };
 
-export type PolozkaEmail = Zaklad & { typ: "email"; predmet: string; od: string; uryvok: string; ulohy: Uloha[] };
+export type PolozkaEmail = Zaklad & { typ: "email"; predmet: string; od: string; odoslany: boolean; komu: string; uryvok: string; ulohy: Uloha[] };
 
 export type PolozkaUloha = Zaklad & { typ: "uloha"; uloha: Uloha };
 
@@ -271,6 +281,15 @@ export const nacitajKlienta = cache(async (id: string): Promise<KlientDetail> =>
         konferencia: h.konferencia,
         aiStav: h.ai_stav,
         ulohy: ulohyZ("hovor", h.id),
+        diktaty: (h.diktaty ?? []).map((d) => ({
+          id: d.id,
+          poradca: d.poradca_meno,
+          cas: datumACas(d.datum),
+          dlzka: dlzka(d.sekundy),
+          stav: d.stav,
+          prepis: d.prepis,
+          nahravka: d.nahravka ? hrefNahravka(d.id) : null,
+        })),
       };
     });
 
@@ -283,6 +302,8 @@ export const nacitajKlienta = cache(async (id: string): Promise<KlientDetail> =>
         ...zaklad(e.id, e.datum!, dnes),
         predmet: e.predmet || "(bez predmetu)",
         od: osobaPodlaEmailu.get(e.odosielatel.toLowerCase()) ?? e.odosielatel,
+        odoslany: e.odoslany,
+        komu: osobaPodlaEmailu.get(e.komu.toLowerCase()) ?? e.komu,
         uryvok: prvaVeta(htmlNaText(e.obsah)),
         ulohy: ulohyZ("email", e.id),
       };

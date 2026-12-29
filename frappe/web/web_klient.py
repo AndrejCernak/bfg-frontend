@@ -4,6 +4,7 @@
 # @vloz _prihlaseny.py
 # @vloz _firmy.py
 # @vloz _ulohy.py
+# @vloz _diktaty.py
 
 fid = param("klient")
 if fid not in FIRMY and fid in FIRMA_KLIENTA:
@@ -34,6 +35,9 @@ hovory = nacitaj_hovory(
     2000,
     True,
 )
+diktaty = nacitaj_diktaty([h["id"] for h in hovory])
+for h in hovory:
+    h["diktaty"] = diktaty.get(h["id"], [])
 
 emaily = [
     e for e in nacitaj_emaily(
