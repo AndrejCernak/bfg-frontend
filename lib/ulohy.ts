@@ -1,4 +1,4 @@
-import { hrefEmail, hrefHovor, hrefKlient } from "./cesty";
+import { hrefEmail, hrefHovor, hrefInternyHovor, hrefKlient } from "./cesty";
 import { datumKratko, kedy } from "./datum";
 import { trvanie } from "./trvanie";
 
@@ -21,7 +21,8 @@ export type RawUloha = {
   vytvoril: string;
   uzavreta: string | null;
   uzavrel: string;
-  zdroj: { typ: "hovor" | "email"; id: string; nazov: string; datum: string | null } | null;
+  /** `klient` má len hovor: pri kom sa nájde. Prázdne = hovor medzi poradcami. */
+  zdroj: { typ: "hovor" | "email"; id: string; nazov: string; datum: string | null; klient?: string } | null;
   minuty: number;
   zapisy?: { id: string; poradca_meno: string; datum: string; minuty: number; popis: string }[];
 };
@@ -77,9 +78,7 @@ export function naUlohu(u: RawUloha, dnes: Date): Uloha {
     zdroj: z
       ? z.typ === "email"
         ? { typ: "email", popis: z.nazov || "E-mail bez predmetu", href: hrefEmail(z.id) }
-        : u.firma
-          ? { typ: "hovor", popis: z.nazov || `Hovor ${datumKratko(z.datum)}`, href: hrefHovor(u.firma, z.id) }
-          : null
+        : { typ: "hovor", popis: z.nazov || `Hovor ${datumKratko(z.datum)}`, href: z.klient ? hrefHovor(z.klient, z.id) : hrefInternyHovor(z.id) }
       : null,
     minuty: u.minuty,
     cas: u.minuty ? trvanie(u.minuty) : "",

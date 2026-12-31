@@ -2,10 +2,10 @@ import "server-only";
 
 import { io } from "next/cache";
 
-import { hrefEmail, hrefHovor } from "./cesty";
+import { hrefEmail, hrefHovor, hrefInternyHovor } from "./cesty";
 import { cas, datumACas, denStlpec, dlzka, teraz } from "./datum";
 import { nacitaj } from "./frappe";
-import { type RawEmail, type RawHovor, htmlNaText, nazovHovoru } from "./klient";
+import { type Diktat, type RawEmail, type RawHovor, htmlNaText, naDiktaty, nazovHovoru } from "./klient";
 import { prvaVeta } from "./text";
 import { type RawUloha, type StavUlohy, type Uloha, type ZapisNaZazname, naUlohu, naZapisy } from "./ulohy";
 
@@ -49,8 +49,8 @@ export async function nacitajHovory(): Promise<HovorRiadok[]> {
     .filter((h) => h.datum)
     .map((h) => ({
       id: h.id,
-      href: hrefHovor(h.firma, h.id),
-      klient: h.klient_nazov,
+      href: h.firma ? hrefHovor(h.firma, h.id) : hrefInternyHovor(h.id),
+      klient: h.firma ? h.klient_nazov : "Medzi poradcami",
       den: denStlpec(h.datum, dnes),
       cas: cas(h.datum),
       ...nazovHovoru(h.tema || null, h.sekundy, h.ai_stav),
@@ -59,6 +59,38 @@ export async function nacitajHovory(): Promise<HovorRiadok[]> {
       poradcovia: h.poradcovia.join(", "),
       ulohy: h.ulohy,
     }));
+}
+
+export type InternyHovor = {
+  id: string;
+  /** Vyplnené = v hovore bol klient a hovor má stránku pri ňom. */
+  klientId: string | null;
+  nazov: string;
+  bezTemy: boolean;
+  datum: string;
+  dlzka: string;
+  zmeskany: boolean;
+  poradcovia: string[];
+  ulohy: Uloha[];
+  diktaty: Diktat[];
+};
+
+/** Hovor medzi poradcami (server skript web_hovor). */
+export async function nacitajInternyHovor(id: string): Promise<InternyHovor> {
+  const { hovor: h, ulohy } = await nacitaj<{ hovor: RawHovor; ulohy: RawUloha[] }>("web_hovor", { id });
+  await io();
+  const dnes = teraz();
+  return {
+    id: h.id,
+    klientId: h.firma,
+    ...nazovHovoru(h.tema || null, h.sekundy, h.ai_stav),
+    datum: datumACas(h.datum),
+    dlzka: dlzka(h.sekundy),
+    zmeskany: h.sekundy <= 0,
+    poradcovia: h.poradcovia,
+    ulohy: ulohy.map((u) => naUlohu(u, dnes)),
+    diktaty: naDiktaty(h.diktaty),
+  };
 }
 
 export type StavEmailov = "zaradene" | "nezaradene" | "skryte";

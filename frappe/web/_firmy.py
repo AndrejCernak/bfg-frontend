@@ -36,8 +36,9 @@ def zoznam_firiem():
     return [{"id": f["id"], "nazov": f["nazov"]} for f in sorted(FIRMY.values(), key=lambda x: x["nazov"].lower())]
 
 
-def nacitaj_hovory(kde="", parametre=None, limit=2000, so_zhrnutim=False):
-    """Hovory, v ktorých bol niektorý klient. Klient sa berie z hovoru alebo z účastníkov konferencie."""
+def nacitaj_hovory(kde="", parametre=None, limit=2000, so_zhrnutim=False, aj_interne=False):
+    """Hovory, v ktorých bol niektorý klient. Klient sa berie z hovoru alebo z účastníkov konferencie.
+    aj_interne = aj hovory medzi poradcami (firma je None)."""
     riadky = sql(
         """select name, klient, poradca, poradca2, trvanie_s, kto_volal, je_konferencia, ai_stav, ai_zhrnutie,
                   coalesce(timestamp(zaciatok_datum, zaciatok_cas), creation) as zaciatok
@@ -59,7 +60,7 @@ def nacitaj_hovory(kde="", parametre=None, limit=2000, so_zhrnutim=False):
         for f in [FIRMA_KLIENTA.get(h.klient or "")] + [FIRMA_EMAILU.get(u["email"]) for u in ludia]:
             if f and f not in firmy:
                 firmy.append(f)
-        if not firmy:
+        if not firmy and not aj_interne:
             continue
         poradcovia = []
         for p in [h.poradca, h.poradca2] + [PORADCA_EMAILU.get(u["email"]) for u in ludia]:
@@ -67,7 +68,7 @@ def nacitaj_hovory(kde="", parametre=None, limit=2000, so_zhrnutim=False):
                 poradcovia.append(p)
         out.append({
             "id": h.name,
-            "firma": firmy[0],
+            "firma": firmy[0] if firmy else None,
             "firmy": firmy,
             "osoba": h.klient or "",
             "poradcovia": poradcovia,

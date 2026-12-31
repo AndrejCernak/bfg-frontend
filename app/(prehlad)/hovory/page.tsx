@@ -21,7 +21,7 @@ async function Obsah() {
     <>
       <Hlavicka
         nadpis="Hovory"
-        pomoc="Hovory poradcov s klientmi. Kliknutím otvoríte zhrnutie, ktoré z hovoru pripravil AI zapisovateľ."
+        pomoc="Hovory poradcov s klientmi. Kliknutím otvoríte zhrnutie, ktoré z hovoru pripravil AI zapisovateľ. Hovor medzi poradcami tu nájdete, keď si po ňom niekto niečo nadiktoval."
       />
       <ZoznamHovorov hovory={hovory} />
     </>

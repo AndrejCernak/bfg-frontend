@@ -22,7 +22,7 @@ export function UlohyZoZdroja({ ulohy, zdroj }: { ulohy: Uloha[]; zdroj: Zdroj }
       {ulohy.length === 0 ? (
         <p className="border-t border-linka py-3 text-tlmena">Z tohto {coho} zatiaľ nie je žiadna úloha.</p>
       ) : (
-        <RiadkyUloh ulohy={ulohy} uzke bezKlienta />
+        <RiadkyUloh ulohy={ulohy} uzke bezKlienta={zdroj.typ === "email" || Boolean(zdroj.klientId)} />
       )}
     </Sekcia>
   );

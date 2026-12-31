@@ -3,7 +3,7 @@ import "server-only";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-import { hrefEmail, hrefHovor, hrefKlient, hrefUloha } from "./cesty";
+import { hrefEmail, hrefHovor, hrefInternyHovor, hrefKlient, hrefUloha } from "./cesty";
 import { nacitaj, zapis } from "./frappe";
 import { type Volba, nacitajJa } from "./ja";
 import { type RawEmail, type RawHovor, htmlNaText, nacitajKlienta, nacitajPrehlad } from "./klient";
@@ -327,7 +327,7 @@ export function vytvorServer(web: string): McpServer {
     "hovory",
     {
       title: "Hovory so zhrnutím",
-      description: "Hovory poradcov s klientmi vrátane zhrnutia od AI zapisovateľa.",
+      description: "Hovory poradcov s klientmi vrátane zhrnutia od AI zapisovateľa. Hovor medzi poradcami je tu, len keď si po ňom niekto niečo nadiktoval.",
       inputSchema: z.object({ klient: z.string().optional().describe("Názov klienta alebo ID"), od: DATUM.optional(), do: DATUM.optional() }),
       annotations: CITANIE,
     },
@@ -340,13 +340,13 @@ export function vytvorServer(web: string): McpServer {
           bezPrazdnych({
             id: h.id,
             datum: h.datum,
-            klient: h.klient_nazov,
+            klient: h.firma ? h.klient_nazov : "(hovor medzi poradcami)",
             poradcovia: h.poradcovia,
             volal: h.kto_volal,
             trvanie: h.sekundy > 0 ? hms(h.sekundy) : "nezdvihnutý",
             zhrnutie: h.zhrnutie || h.tema,
             nadiktovane_po_hovore: (h.diktaty ?? []).filter((d) => d.prepis).map((d) => `${d.poradca_meno}: ${d.prepis}`),
-            odkaz: web + hrefHovor(klient || h.firma, h.id),
+            odkaz: web + (h.firma ? hrefHovor(klient || h.firma, h.id) : hrefInternyHovor(h.id)),
           }),
         ),
       });

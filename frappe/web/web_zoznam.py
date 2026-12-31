@@ -1,4 +1,5 @@
 # API: web_zoznam?typ=hovory|emaily – hovory alebo e-maily naprieč klientmi (najnovšie hore, najviac 500)
+#   hovory medzi poradcami (firma je null) sú tu, len keď si po nich niekto niečo nadiktoval
 #   pri e-mailoch: stav=zaradene (predvolené) | nezaradene | skryte;  klient, od, do sú nepovinné
 
 # @vloz _pomocne.py
@@ -21,8 +22,13 @@ if typ == "hovory":
         kde = kde + " and date(coalesce(timestamp(zaciatok_datum, zaciatok_cas), creation)) >= %(od)s"
     if do:
         kde = kde + " and date(coalesce(timestamp(zaciatok_datum, zaciatok_cas), creation)) <= %(do)s"
-    for h in nacitaj_hovory(kde, {"od": od, "do": do}, 3000, bool(klient)):
+    s_diktatom = {}
+    for r in sql("""select distinct hovor from `tabDiktat`"""):
+        s_diktatom[r.hovor] = True
+    for h in nacitaj_hovory(kde, {"od": od, "do": do}, 3000, bool(klient), not klient):
         if klient and klient not in h["firmy"]:
+            continue
+        if not h["firmy"] and h["id"] not in s_diktatom:
             continue
         h["klient_nazov"] = nazov_firmy(h["firma"])
         h["poradcovia"] = [PORADCOVIA.get(p, p) for p in h["poradcovia"]]

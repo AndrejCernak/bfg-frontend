@@ -19,7 +19,8 @@ export type RawDiktat = { id: string; poradca_meno: string; stav: string; sekund
 
 export type RawHovor = {
   id: string;
-  firma: string;
+  /** null = hovor medzi poradcami */
+  firma: string | null;
   firmy: string[];
   osoba: string;
   poradcovia: string[];
@@ -167,6 +168,17 @@ export type KlientDetail = {
 
 // ---------- Pomocné ----------
 
+export const naDiktaty = (diktaty: RawDiktat[] = []): Diktat[] =>
+  diktaty.map((d) => ({
+    id: d.id,
+    poradca: d.poradca_meno,
+    cas: datumACas(d.datum),
+    dlzka: dlzka(d.sekundy),
+    stav: d.stav,
+    prepis: d.prepis,
+    nahravka: d.nahravka ? hrefNahravka(d.id) : null,
+  }));
+
 const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
 export function htmlNaText(html: string): string {
@@ -281,15 +293,7 @@ export const nacitajKlienta = cache(async (id: string): Promise<KlientDetail> =>
         konferencia: h.konferencia,
         aiStav: h.ai_stav,
         ulohy: ulohyZ("hovor", h.id),
-        diktaty: (h.diktaty ?? []).map((d) => ({
-          id: d.id,
-          poradca: d.poradca_meno,
-          cas: datumACas(d.datum),
-          dlzka: dlzka(d.sekundy),
-          stav: d.stav,
-          prepis: d.prepis,
-          nahravka: d.nahravka ? hrefNahravka(d.id) : null,
-        })),
+        diktaty: naDiktaty(h.diktaty),
       };
     });
 
@@ -309,9 +313,10 @@ export const nacitajKlienta = cache(async (id: string): Promise<KlientDetail> =>
       };
     });
 
-  // Úlohy bez zdroja (vytvorené ručne) majú na osi vlastný riadok, ostatné sú pri hovore či maili.
+  // Úlohy vytvorené ručne alebo z hovoru medzi poradcami majú na osi vlastný riadok, ostatné sú pri hovore či maili.
+  const zobrazene = new Set([...hovory, ...emaily].map((x) => x.id));
   const samostatne: PolozkaUloha[] = ulohy
-    .filter((u) => !u.zdroj && u.datum)
+    .filter((u, i) => !zobrazene.has(raw.ulohy[i].zdroj?.id ?? "") && u.datum)
     .map((u) => ({ typ: "uloha", ...zaklad(u.id, u.datum, dnes), uloha: u }));
 
   // Zapísaný čas (výkazy poradcov)

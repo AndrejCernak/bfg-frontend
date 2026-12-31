@@ -5,7 +5,7 @@ Web pre poradcov a vedenie. Na jednom mieste je pri každom klientovi komunikác
 - **Klienti:** firma, úrad alebo človek. Má e-maily, domény, IČO, kontext a ľudí z mobilnej appky.
 - **Úlohy:** nástenka so stĺpcom pre každého poradcu a stĺpcom „Na rozdelenie“. Pripravuje ich AI z e-mailov
   a hovorov, pridať úlohu môže každý komukoľvek.
-- **E-maily a hovory:** hovory aj so zhrnutím od AI a s tým, čo si poradca po hovore nadiktoval. E-maily, pri ktorých sa nevie klient,
+- **E-maily a hovory:** hovory aj so zhrnutím od AI a s tým, čo si poradca po hovore nadiktoval (aj po hovore s iným poradcom, stránka `/hovor/[id]`). E-maily, pri ktorých sa nevie klient,
   čakajú v Nezaradených. Z odoslaných e-mailov sa ukladajú len tie, ktoré idú známemu klientovi.
 - **Výkazy a reporty:** zapísaná práca a hovory, od–do, export do Excelu a CSV.
 - **Claude:** cez MCP vie to isté. Pred každým zmazaním si vypýta súhlas.

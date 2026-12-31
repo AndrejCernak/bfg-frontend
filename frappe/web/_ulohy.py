@@ -29,11 +29,19 @@ def nacitaj_ulohy(kde="1 = 1", parametre=None, limit=1000):
     # Zápisy času môžu ukazovať aj na pôvodný záznam úlohy (spred presunu z Trella).
     hladane = [r.name for r in riadky] + [r.stary_zaznam for r in riadky if r.stary_zaznam]
     minuty = minuty_uloh(hladane)
+    firmy_hovoru = {}
+    hovory = tuple([r.hovor for r in riadky if r.hovor])
+    if hovory:
+        for h in nacitaj_hovory("where name in %(h)s", {"h": hovory}, len(hovory)):
+            firmy_hovoru[h["id"]] = h["firmy"]
     out = []
     for r in riadky:
         zdroj = None
         if r.hovor:
-            zdroj = {"typ": "hovor", "id": r.hovor, "nazov": tema_zo_zhrnutia(r.ai_zhrnutie) if r.ai_stav == "Hotové" else "", "datum": cas(r.hovor_datum)}
+            # Pri ktorom klientovi sa hovor nájde. Prázdne = hovor medzi poradcami, aj keď úloha z neho klienta má.
+            firmy = firmy_hovoru.get(r.hovor, [])
+            klient = r.firma if r.firma in firmy else (firmy[0] if firmy else "")
+            zdroj = {"typ": "hovor", "klient": klient, "id": r.hovor, "nazov": tema_zo_zhrnutia(r.ai_zhrnutie) if r.ai_stav == "Hotové" else "", "datum": cas(r.hovor_datum)}
         elif r.email:
             zdroj = {"typ": "email", "id": r.email, "nazov": r.email_predmet or "", "datum": cas(r.email_datum)}
         out.append({

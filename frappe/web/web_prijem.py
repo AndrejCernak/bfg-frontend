@@ -115,15 +115,22 @@ if akcia == "sprava":
         zid = d.name
         spracovany = bool(d.spracovany)
         diktoval = d.poradca
-        h = nacitaj_hovory("where name = %(h)s", {"h": d.hovor}, 1, True)
+        h = nacitaj_hovory("where name = %(h)s", {"h": d.hovor}, 1, True, True)
         firma = h[0]["firma"] if h else None
+        kolegovia = [p for p in (h[0]["poradcovia"] if h else []) if p != d.poradca and p in PORADCOVIA]
         meno = PORADCOVIA.get(d.poradca, d.poradca)
         od = meno + " (poradca)"
-        predmet = "Poznámka poradcu po hovore" + (" s klientom " + nazov_firmy(firma) if firma else "")
-        text = (
-            "Toto si " + meno + " nadiktoval(a) hneď po hovore s klientom. Úlohy majú vzniknúť len z tejto poznámky:\n\n"
-            + str(d.prepis or "")[:12000]
-        )
+        predmet = "Poznámka poradcu po hovore" + (" s klientom " + nazov_firmy(firma) if firma else " medzi poradcami")
+        text = "Toto si " + meno + " nadiktoval(a) hneď po hovore " + (
+            "s klientom" if firma else "medzi poradcami (v hovore: " + ", ".join([meno] + [PORADCOVIA[p] for p in kolegovia]) + ")"
+        ) + ". Úlohy majú vzniknúť len z tejto poznámky"
+        if not firma:
+            text = text + ". Je to interná poznámka: jej klientom je ten, koho sa týka práca, ktorú treba urobiť, aj keď ho poradca len spomenie menom"
+        text = text + ":\n\n" + str(d.prepis or "")[:12000]
+        # Po hovore medzi poradcami si môžu diktovať obaja, tá istá vec nemá vzniknúť dvakrát.
+        uz_su = [u.nazov for u in sql("""select nazov from `tabUloha` where hovor = %(h)s and vytvoril_meno = 'AI z diktátu' order by creation limit 30""", {"h": d.hovor})]
+        if uz_su:
+            text = text + "\n\n---\nTieto úlohy si už po tom istom hovore niekto nadiktoval a v systéme sú, nevytváraj ich znova:\n- " + "\n- ".join(uz_su)
         zhrnutie = h[0]["zhrnutie"] if h and h[0]["ai_stav"] == "Hotové" else ""
         if zhrnutie:
             text = text + "\n\n---\nZhrnutie toho hovoru, len ako kontext. Úlohy z neho vznikajú zvlášť, preto ich nevytváraj znova:\n" + zhrnutie[:4000]
@@ -153,12 +160,16 @@ if akcia == "sprava":
         zodpovednost[diktoval] = (
             zodpovednost[diktoval] + ". TÚTO POZNÁMKU NADIKTOVAL: keď hovorí o sebe (ja, musím, pripravím, zavolám) alebo nepovie, kto to má urobiť, je to jeho úloha a isty=true"
         )
+        if not firma and len(kolegovia) == 1:
+            zodpovednost[kolegovia[0]] = (
+                zodpovednost[kolegovia[0]] + ". BOL(A) V TOM HOVORE NA DRUHEJ STRANE: keď poznámka hovorí o druhej strane hovoru (on, ona, kolega, kolegyňa), je to jeho úloha a isty=true"
+            )
 
     frappe.response["message"] = {
         "zdroj": zdroj, "id": zid, "od": od, "predmet": predmet, "text": text, "spracovany": spracovany,
         "firma": {"id": firma, "nazov": nazov_firmy(firma), "kontext": kontexty.get(firma, "")} if firma else None,
-        # Klientov na výber dostane AI, len keď sa klient e-mailu nedá zistiť z adresy.
-        "firmy": [] if firma or zdroj != "email" else [
+        # Klientov na výber dostane AI, len keď sa klient nedá zistiť: neznáma adresa alebo diktát po hovore medzi poradcami.
+        "firmy": [] if firma or zdroj not in ("email", "diktat") else [
             {"id": f["id"], "nazov": f["nazov"], "kontext": kontexty.get(f["id"], ""), "udaje": identifikatory.get(f["id"], [])[:10]}
             for f in FIRMY.values()
         ],
@@ -230,6 +241,8 @@ elif akcia == "ulohy":
                 firma = navrh
             else:
                 frappe.db.set_value("Communication", zid, "prehlad_navrh", navrh)
+        elif zdroj == "diktat" and not firma and navrh in FIRMY and param("firma_ista") in ("1", "true", "True"):
+            firma = navrh
         for u in param_zoznam("ulohy")[:20]:
             nazov = " ".join(str(u.get("nazov") or "").split())[:140]
             if not nazov:

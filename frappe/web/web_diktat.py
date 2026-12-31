@@ -27,9 +27,9 @@ if akcia == "uloz":
         frappe.throw("Neúplná poznámka.")
     if not poradca:
         frappe.throw("Poznámku môže nadiktovať len poradca.", frappe.PermissionError)
-    h = nacitaj_hovory("where name = %(h)s", {"h": hovor}, 1) if hovor else []
+    h = nacitaj_hovory("where name = %(h)s", {"h": hovor}, 1, False, True) if hovor else []
     if not h:
-        frappe.throw("Hovor neexistuje alebo v ňom nebol klient.", frappe.DoesNotExistError)
+        frappe.throw("Hovor neexistuje.", frappe.DoesNotExistError)
     if poradca not in h[0]["poradcovia"]:
         frappe.throw("Poradca v tomto hovore nebol.", frappe.PermissionError)
 
